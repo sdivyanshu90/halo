@@ -23,7 +23,7 @@ schema: 1
 #   optimization    opt-<model>   make Halo train that model faster or with less memory
 #   post-training   ft-<model>    post-train that model with Halo so it gets better at something useful
 # The models: gpt-oss, gemma, mistral, inkling, nemotron, hf, meta.
-track: ""
+track: "ft-hf"
 
 # Best-use tracks this project also enters, one per partner platform you used:
 #   modal, baseten, nebius (Token Factory), openrouter, firecrawl, lovable, white-circle
@@ -31,15 +31,15 @@ track: ""
 partner_tracks: []
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: ""
+title: "SpecWitness"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: ""
+description: "SpecWitness fine-tunes Qwen with Halo to predict revised requirements at three public boundary probes. An independent verifier checks proposed witnesses by replaying the candidate program and comparing its output with a separate reference."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
 # and the submitted commit is your submission.
-base_commit: ""
+base_commit: "b33183caa566f75af85d7d9d71b53f28ac91bd47"
 
 # ------------------------------------------------------------------------------------------------------------
 # 2. How we run it                                                                              (every track)
@@ -54,11 +54,11 @@ base_commit: ""
 # With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
 # an rl or weight-sync row (README, "Measuring an optimization").
 run:
-  command: ""       # ONE command that reproduces your result
-  config: ""        # path of the configuration it uses, if any
+  command: "bash specwitness/configs/reproduce-challenge.sh sdivyanshu90/specwitness-halo"
+  config: "specwitness/configs/qwen3-4b-sft.yaml"
   gpus: 1           # GPUs it needs, 1 to 8, on one node
-  hardware: ""      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
-  minutes: null     # how long the command takes on that hardware
+  hardware: "RTX 6000 PRO"      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
+  minutes: 5.7      # Measured two-arm GPU evaluation. Clean replay adds local data and scoring work.
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -68,18 +68,22 @@ run:
 # and the same data. With a reference row, python scripts/benchmarks/reference/compare.py run measures both,
 # and compare.py report prints the block for this section (README, "Measuring an optimization").
 result:
-  metric: ""        # what you measured, for example "tokens per second per GPU" or "task success"
-  unit: ""
-  baseline: null    # headline number WITHOUT your change (base commit, or the base model)
-  value: null       # the same WITH it
-  repeats: null     # how many times you measured each side. At least 3.
-  seed: null
-  conditions: ""    # anything else that fixes the measurement: batch size, context length, sampling settings
+  metric: "Verified held-out regression detection"
+  unit: "percent"
+  baseline: 26.7361
+  value: 83.3333
+  repeats: 3
+  seed: 73
+  conditions: "288 synthetic held-out tasks in 24 groups, generated with seed 41621 and 12 groups per family. Inference seeds 73, 193 and 911. Batch 12, temperature 0.2, top-p 0.95, 128 output tokens, three probes per task. Detection is 154/576 for base and 480/576 for step 216. False accusations are 107/288 and 38/288."
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
-  points: []        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+  points:
+    - {label: "Held-out false accusation rate (%)", baseline: 37.1528, value: 13.1944}
+    - {label: "Held-out exact assertion rate (%)", baseline: 28.0478, value: 93.75}
+    - {label: "Development regression detection rate (%)", baseline: 44.4444, value: 93.4028}
+    - {label: "Development false accusation rate (%)", baseline: 75.0, value: 7.6389}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -102,16 +106,15 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: ""        # HuggingFace repo with your checkpoint or adapter. Private while you work;
-                        # make it public for your final submission.
-  recipe: ""            # path of the Halo config you trained with
-  command: ""           # the training command you ran. Its seed goes in result.seed.
-  dataset: ""           # where your FULL training dataset is, on HuggingFace
-  dataset_code: ""      # path of the code that generated it
+  checkpoint: "https://huggingface.co/sdivyanshu90/specwitness-halo"
+  recipe: "specwitness/configs/qwen3-4b-sft.yaml"  # Base recipe. probe-round.sh resolves the training overrides.
+  command: "bash specwitness/configs/reproduce-dev.sh /tmp/specwitness-dev"
+  dataset: "https://huggingface.co/datasets/sdivyanshu90/specwitness-halo-data"
+  dataset_code: "specwitness/probe_benchmark.py"  # Formats the corpus generated by specwitness/generation.py.
   generated_with: []    # models that generated the data, each as "<service>: <model>"
-  eval_command: ""      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
-  eval_data: ""         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
-  post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
+  eval_command: "bash specwitness/configs/evaluate-probes.sh \"${MODEL:-sdivyanshu90/specwitness-halo}\" challenge \"$(mktemp -d)/challenge\" features"
+  eval_data: "https://github.com/sdivyanshu90/halo/blob/59a7e883bdfea8a802867b9e450420a032415121/specwitness/generation.py"
+  post: "https://x.com/divsha22/status/2129466174228611461"
                         # about what you fine-tuned with Halo, with a link to your writeup
 
 # ------------------------------------------------------------------------------------------------------------
@@ -138,7 +141,7 @@ partner:
 #   - Before the cutoff, for the judged submission: publish your writeup (below), post on X for a
 #     post-training track (finetune.post), push your final code to your public fork, and make your HuggingFace
 #     model and datasets public. Push nothing after the cutoff, to GitHub or to HuggingFace.
-final_review: false
+final_review: true
 # TRAJECTORIES. Some tracks judge how you worked with coding agents and models. If you used agents and don't
 # submit your trajectories, you're not in those tracks. A submission without trajectories is still judged.
 # Trajectories are the session logs your agents saved while you worked, from your own harness too. Send only
@@ -150,16 +153,16 @@ final_review: false
 #      for example trajectories.tar.gz.
 trajectories: []
 builds_on: []       # anyone else's published work you reused. You only get credit for what you add on top.
-writeup: ""         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
+writeup: "https://huggingface.co/spaces/sdivyanshu90/specwitness-halo"
                     # without signing in. Required with final_review: true. Keep it online until results
                     # are out. Cover: what you did and why, method, results, how to
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
                     # a "Platforms used" section.
 artifacts: []       # paths with logs, traces or profiles
 agents: []          # coding agents used: - {name: "Claude Code", model: "..."}
-notes: ""           # free form: anything else the judges should know
-limitations: ""     # free form: where it does not help, what it costs, what you did not test
+notes: "Development only across seeds 73, 193 and 911. The base detected 128/288 regressions and falsely accused 108/144 controls. Step 216 detected 269/288 and falsely accused 11/144. Final model revision 88b228883b3871100fb36e23dc8ea7c5316b7cfb and dataset revision 1f8c657243225c148d073b02982673f63a33c722."
+limitations: "The method assumes bounded executable domains. The public prepass scans the domain before selecting three probes. The deterministic literal-replacement comparator detected 120/192 held-out regressions and falsely accused 48/96 controls. Step 216 still falsely accused 38/288 held-out controls."
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
-extra: {}           # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}
+extra: {model: "Qwen/Qwen3-4B-Instruct-2507"}
