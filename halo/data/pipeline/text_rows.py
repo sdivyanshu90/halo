@@ -152,7 +152,9 @@ def build_chat_row_processor(
     return process_row
 
 
-def _finish_text_ids(ids, eos_id, max_length, append_eos, truncate):
+def _finish_text_ids(
+    ids: list[int], eos_id: int | None, max_length: int, append_eos: bool, truncate: bool
+) -> dict[str, list[int]]:
     add_eos = append_eos and eos_id is not None
     # Reserve the last slot for EOS before appending, so an at/over-max_length doc keeps its EOS.
     if truncate:
@@ -186,7 +188,9 @@ def build_text_row_processor(
     return process_row
 
 
-def build_text_batch_processor(tokenizer, max_length, text_field, append_eos, truncate):
+def build_text_batch_processor(
+    tokenizer: PreTrainedTokenizer, max_length: int, text_field: str, append_eos: bool, truncate: bool
+) -> Callable[[dict[str, list]], dict[str, list[list[int]]]]:
     """Encode each nonempty document independently in one fast-tokenizer call per map batch."""
     eos_id = tokenizer.eos_token_id
 

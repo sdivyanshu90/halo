@@ -274,6 +274,7 @@ def tokenize_dataset(
         and isinstance(tokenizer, PreTrainedTokenizerFast)
         and dataset.format["type"] is None
         and config.text_field in dataset.column_names
+        and not {"input_ids", "attention_mask"}.intersection(dataset.column_names)
     )
     if batched:
         processor = build_text_batch_processor(
