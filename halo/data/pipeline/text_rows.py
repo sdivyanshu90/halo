@@ -152,6 +152,18 @@ def build_chat_row_processor(
     return process_row
 
 
+def _finish_text_ids(ids, eos_id, max_length, append_eos, truncate):
+    add_eos = append_eos and eos_id is not None
+    # Reserve the last slot for EOS before appending, so an at/over-max_length doc keeps its EOS.
+    if truncate:
+        cap = max_length - 1 if add_eos else max_length
+        if len(ids) > cap:
+            ids = ids[:cap]
+    if add_eos:
+        ids = ids + [eos_id]
+    return {"input_ids": ids, "attention_mask": [1] * len(ids)}
+
+
 def build_text_row_processor(
     tokenizer: PreTrainedTokenizer,
     max_length: int,
@@ -169,14 +181,30 @@ def build_text_row_processor(
         if not isinstance(text, str) or not text:
             return build_rejection_row()
         ids = tokenizer(text, add_special_tokens=False, truncation=False)["input_ids"]
-        add_eos = append_eos and eos_id is not None
-        # Reserve the last slot for EOS before appending, so an at/over-max_length doc keeps its EOS.
-        if truncate:
-            cap = max_length - 1 if add_eos else max_length
-            if len(ids) > cap:
-                ids = ids[:cap]
-        if add_eos:
-            ids = ids + [eos_id]
-        return {"input_ids": ids, "attention_mask": [1] * len(ids)}
+        return _finish_text_ids(ids, eos_id, max_length, append_eos, truncate)
 
     return process_row
+
+
+def build_text_batch_processor(tokenizer, max_length, text_field, append_eos, truncate):
+    """Encode each nonempty document independently in one fast-tokenizer call per map batch."""
+    eos_id = tokenizer.eos_token_id
+
+    def process_batch(batch):
+        texts = batch[text_field]
+        valid = [text for text in texts if isinstance(text, str) and text]
+        encoded = tokenizer(valid, add_special_tokens=False, truncation=False)["input_ids"] if valid else []
+        if len(valid) != len(encoded):
+            raise ValueError("Batch tokenization returned a different number of documents")
+        ids = iter(encoded)
+        output = {"input_ids": [], "attention_mask": []}
+        for text in texts:
+            if isinstance(text, str) and text:
+                row = _finish_text_ids(next(ids), eos_id, max_length, append_eos, truncate)
+            else:
+                row = build_rejection_row()
+            for key in output:
+                output[key].append(row[key])
+        return output
+
+    return process_batch
