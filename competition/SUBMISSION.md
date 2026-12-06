@@ -14,7 +14,7 @@ python scripts/benchmarks/reference/compare.py measure qwen3-4b-data-processing-
 
 Allow 2 minutes from cold scratch on the measured RTX 6000 PRO host. The workload uses its CPUs. Measured offline CPU raw-text preparation with native HF tokenizers. Training steps, conversational rendering, model quality and multi-node workloads are outside this evaluation.
 
-This work builds on White Circle Halo, Hugging Face Datasets, Transformers and Tokenizers, Apache Arrow, TRL, Qwen3-4B-Instruct-2507, FineWeb-Edu and the OpenAI GPT-OSS tokenizer used for the supporting comparison. [Public writeup and preprint](https://huggingface.co/spaces/sdivyanshu90/arrowflow-halo)
+This work builds on White Circle Halo, Hugging Face Datasets, Transformers and Tokenizers, Apache Arrow, TRL, Qwen3-4B-Instruct-2507, FineWeb-Edu and the OpenAI GPT-OSS tokenizer used for the supporting comparison. [Public writeup](https://huggingface.co/spaces/sdivyanshu90/arrowflow-halo) · [Research preprint (PDF)](https://huggingface.co/spaces/sdivyanshu90/arrowflow-halo/blob/main/preprint.pdf) · [Benchmark artifacts](../artifacts)
 
 ## Acknowledgment
 
