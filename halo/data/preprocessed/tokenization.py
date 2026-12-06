@@ -5,6 +5,8 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
+import pyarrow as pa
 import torch
 from datasets import Dataset, Features
 from jinja2 import TemplateError
@@ -108,6 +110,20 @@ def resolve_label_eos_token_ids(config: PreprocessingConfig, tokenizer: PreTrain
     return resolve_eos_token_ids(tokenizer, hf_config, generation_config)
 
 
+def _raw_text_validity(batch: pa.Table) -> list[bool]:
+    """Raw-text processors emit one mask bit per ID: all ones for text and [0] for a rejection."""
+    keep = []
+    for masks in batch.column("attention_mask").chunks:
+        offsets = masks.offsets.to_numpy()
+        nonempty = offsets[1:] > offsets[:-1]
+        # Offsets index the original child buffer even when this batch is a slice.
+        values = masks.values.to_numpy(zero_copy_only=False)
+        valid = np.zeros(len(masks), dtype=bool)
+        valid[nonempty] = values[offsets[:-1][nonempty]] != 0
+        keep.extend(valid.tolist())
+    return keep
+
+
 def _drop_rejected_rows(
     tokenized: Dataset,
     config: PreprocessingConfig,
@@ -116,15 +132,31 @@ def _drop_rejected_rows(
     stage: str,
     cause: str,
     context: str,
+    raw_text_masks: bool = False,
 ) -> Dataset:
     """Refuses a split that lost every row: a config error, and ``cause`` names the ones that apply to ``stage``."""
     original_len = len(tokenized)
-    tokenized = coordinated_filter(
-        tokenized,
-        is_valid_example,
-        desc=f"filtering {split_name}",
-        num_proc=resolve_map_num_proc(config.num_proc),
-    )
+    if raw_text_masks:
+        original_format = tokenized.format
+        tokenized = coordinated_filter(
+            tokenized.with_format("arrow", columns=["attention_mask"]),
+            _raw_text_validity,
+            desc=f"filtering {split_name}",
+            batched=True,
+            num_proc=1,
+        ).with_format(
+            original_format["type"],
+            columns=original_format["columns"],
+            output_all_columns=original_format["output_all_columns"],
+            **original_format["format_kwargs"],
+        )
+    else:
+        tokenized = coordinated_filter(
+            tokenized,
+            is_valid_example,
+            desc=f"filtering {split_name}",
+            num_proc=resolve_map_num_proc(config.num_proc),
+        )
     filtered_len = len(tokenized)
 
     if original_len > 0 and filtered_len == 0:
@@ -261,6 +293,7 @@ def tokenize_dataset(
         tokenized,
         config,
         split_name,
+        raw_text_masks=batched and len(tokenized) > 0,
         stage="tokenization",
         cause=(
             "a wrong field name (check conversation_field / text_field) or an "
