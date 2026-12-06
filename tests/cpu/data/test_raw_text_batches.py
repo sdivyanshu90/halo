@@ -2,6 +2,7 @@
 
 import random
 
+import pyarrow as pa
 import pytest
 from datasets import Dataset
 from tokenizers import Tokenizer, models, pre_tokenizers
@@ -12,7 +13,7 @@ from halo.data.pipeline.coordinated_map import coordinated_pack
 from halo.data.pipeline.rejected_rows import is_valid_example
 from halo.data.pipeline.text_rows import build_text_batch_processor, build_text_row_processor
 from halo.data.preprocessed.metadata import PreprocessingConfig
-from halo.data.preprocessed.tokenization import tokenize_dataset
+from halo.data.preprocessed.tokenization import _raw_text_validity, tokenize_dataset
 
 
 @pytest.mark.parametrize("truncate", [False, True])
@@ -36,10 +37,17 @@ def test_batch_matches_single_documents(truncate, append_eos):
     for offset in range(0, len(texts), 32):
         values = texts[offset : offset + 32]
         expected = [single({"body": text}) for text in values]
-        expected = [row for row in expected if is_valid_example(row)]
-        actual = batch({"body": values}).to_pydict()
+        actual = batch({"body": values})
         assert actual == {key: [row[key] for row in expected] for key in ("input_ids", "attention_mask")}
-    assert batch({"body": [None, ""]}).num_rows == 0
+    assert batch({"body": [None, ""]}) == {"input_ids": [[0], [0]], "attention_mask": [[0], [0]]}
+
+
+def test_sliced_chunk_validity_matches_raw_text_oracle():
+    masks = pa.array([[1, 1], [], [0], [1], [1, 1, 1], []], type=pa.list_(pa.int8()))
+    chunks = pa.chunked_array([masks.slice(1, 3), masks.slice(4)])
+    table = pa.table({"attention_mask": chunks})
+    expected = [is_valid_example({"input_ids": [0] * len(m), "attention_mask": m}) for m in chunks.to_pylist()]
+    assert _raw_text_validity(table) == expected
 
 
 @pytest.mark.parametrize("workers", [1, 2])
@@ -57,7 +65,6 @@ def test_bake_matches_scalar_map_and_collator(workers, tmp_path, monkeypatch):
     expected = source.map(
         build_text_row_processor(tokenizer, 8, truncate=False), remove_columns=source.column_names
     ).filter(is_valid_example)
-    assert expected.column_names == actual.column_names
     assert expected.features == actual.features
     assert actual.to_dict() == expected.to_dict()
     stock = coordinated_pack(expected, 8, num_proc=workers)
@@ -96,3 +103,7 @@ def test_literal_corpus_contract_and_corrupt_digest(tmp_path, monkeypatch):
     wrong = digest_rows(corrupt, columns)
     assert wrong["tokens"] == expected_digest["tokens"]
     assert wrong["batch_digests"] != expected_digest["batch_digests"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

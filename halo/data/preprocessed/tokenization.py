@@ -5,8 +5,10 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
+import pyarrow as pa
 import torch
-from datasets import Dataset, Features, List, Value
+from datasets import Dataset, Features
 from jinja2 import TemplateError
 from PIL import UnidentifiedImageError
 from PIL.Image import DecompressionBombError
@@ -108,7 +110,21 @@ def resolve_label_eos_token_ids(config: PreprocessingConfig, tokenizer: PreTrain
     return resolve_eos_token_ids(tokenizer, hf_config, generation_config)
 
 
-def _finish_row_selection(
+def _raw_text_validity(batch: pa.Table) -> list[bool]:
+    """Raw-text processors emit one mask bit per ID: all ones for text and [0] for a rejection."""
+    keep = []
+    for masks in batch.column("attention_mask").chunks:
+        offsets = masks.offsets.to_numpy()
+        nonempty = offsets[1:] > offsets[:-1]
+        # Offsets index the original child buffer even when this batch is a slice.
+        values = masks.values.to_numpy(zero_copy_only=False)
+        valid = np.zeros(len(masks), dtype=bool)
+        valid[nonempty] = values[offsets[:-1][nonempty]] != 0
+        keep.extend(valid.tolist())
+    return keep
+
+
+def _drop_rejected_rows(
     tokenized: Dataset,
     config: PreprocessingConfig,
     split_name: str,
@@ -116,11 +132,25 @@ def _finish_row_selection(
     stage: str,
     cause: str,
     context: str,
-    source_count: int | None = None,
+    raw_text_masks: bool = False,
 ) -> Dataset:
     """Refuses a split that lost every row: a config error, and ``cause`` names the ones that apply to ``stage``."""
-    if source_count is None:
-        source_count = len(tokenized)
+    original_len = len(tokenized)
+    if raw_text_masks:
+        original_format = tokenized.format
+        tokenized = coordinated_filter(
+            tokenized.with_format("arrow", columns=["attention_mask"]),
+            _raw_text_validity,
+            desc=f"filtering {split_name}",
+            batched=True,
+            num_proc=resolve_map_num_proc(config.num_proc),
+        ).with_format(
+            original_format["type"],
+            columns=original_format["columns"],
+            output_all_columns=original_format["output_all_columns"],
+            **original_format["format_kwargs"],
+        )
+    else:
         tokenized = coordinated_filter(
             tokenized,
             is_valid_example,
@@ -129,14 +159,14 @@ def _finish_row_selection(
         )
     filtered_len = len(tokenized)
 
-    if source_count > 0 and filtered_len == 0:
+    if original_len > 0 and filtered_len == 0:
         raise ValueError(
             f"Every example in the '{split_name}' split was dropped during {stage} "
-            f"({source_count} → 0). The usual cause is {cause}, not max_length={config.max_length}. "
+            f"({original_len} → 0). The usual cause is {cause}, not max_length={config.max_length}. "
             f"Inspect one raw example against the config."
         )
 
-    report_rejected_rows(source_count, filtered_len, context)
+    report_rejected_rows(original_len, filtered_len, context)
     return tokenized
 
 
@@ -244,11 +274,7 @@ def tokenize_dataset(
         and isinstance(tokenizer, PreTrainedTokenizerFast)
         and dataset.format["type"] is None
         and config.text_field in dataset.column_names
-        and len(dataset) > 0
-        and config.append_eos
-        and tokenizer.eos_token_id is not None
         and not {"input_ids", "attention_mask"}.intersection(dataset.column_names)
-        and max(tokenizer.get_vocab().values(), default=0) <= 2**31 - 1
     )
     if batched:
         processor = build_text_batch_processor(
@@ -259,24 +285,17 @@ def tokenize_dataset(
     tokenized = coordinated_map(
         dataset,
         processor,
-        **(
-            {
-                "batched": True,
-                "batch_size": 32,
-                "features": Features({"input_ids": List(Value("int32")), "attention_mask": List(Value("int8"))}),
-            }
-            if batched else {}
-        ),
+        **({"batched": True, "batch_size": 32} if batched else {}),
         desc=f"tokenizing {split_name}",
         num_proc=resolve_map_num_proc(config.num_proc),
         # Every source column goes, as at runtime: a source `labels` column would otherwise be baked as targets.
         remove_columns=list(dataset.column_names),
     )
-    tokenized = _finish_row_selection(
+    tokenized = _drop_rejected_rows(
         tokenized,
         config,
         split_name,
-        source_count=len(dataset) if batched else None,
+        raw_text_masks=batched and len(tokenized) > 0,
         stage="tokenization",
         cause=(
             "a wrong field name (check conversation_field / text_field) or an "
@@ -467,7 +486,7 @@ def tokenize_vlm_dataset(
             "max_pixels": config.max_pixels,
         },
     )
-    tokenized = _finish_row_selection(
+    tokenized = _drop_rejected_rows(
         tokenized,
         config,
         split_name,
