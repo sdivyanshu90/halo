@@ -2,11 +2,18 @@
 
 import random
 
+import pyarrow as pa
 import pytest
+from datasets import Dataset
 from tokenizers import Tokenizer, models, pre_tokenizers
 from transformers import PreTrainedTokenizerFast
 
+from halo.data.collators.packing import DataCollatorWithPacking
+from halo.data.pipeline.coordinated_map import coordinated_pack
+from halo.data.pipeline.rejected_rows import is_valid_example
 from halo.data.pipeline.text_rows import build_text_batch_processor, build_text_row_processor
+from halo.data.preprocessed.metadata import PreprocessingConfig
+from halo.data.preprocessed.tokenization import _raw_text_validity, tokenize_dataset
 
 
 @pytest.mark.parametrize("truncate", [False, True])
@@ -36,13 +43,38 @@ def test_batch_matches_single_documents(truncate, append_eos):
 
 
 def test_sliced_chunk_validity_matches_raw_text_oracle():
-    import pyarrow as pa
-
-    from halo.data.pipeline.rejected_rows import is_valid_example
-    from halo.data.preprocessed.tokenization import _raw_text_validity
-
     masks = pa.array([[1, 1], [], [0], [1], [1, 1, 1], []], type=pa.list_(pa.int8()))
     chunks = pa.chunked_array([masks.slice(1, 3), masks.slice(4)])
     table = pa.table({"attention_mask": chunks})
     expected = [is_valid_example({"input_ids": [0] * len(m), "attention_mask": m}) for m in chunks.to_pylist()]
     assert _raw_text_validity(table) == expected
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_bake_matches_scalar_map_and_collator(workers, tmp_path, monkeypatch):
+    monkeypatch.setenv("HF_DATASETS_CACHE", str(tmp_path))
+    backend = Tokenizer(models.WordLevel({"<unk>": 0, "<eos>": 1, "a": 2, "b": 3}, unk_token="<unk>"))
+    backend.pre_tokenizer = pre_tokenizers.Whitespace()
+    tokenizer = PreTrainedTokenizerFast(tokenizer_object=backend, eos_token="<eos>", pad_token="<unk>")
+    values = [None] * 65 + ["a", "b b", "a b", "a " * 18, "a", "", "é", "   "] * 16
+    source = Dataset.from_dict({"text": values, "labels": [123] * len(values)})
+    config = PreprocessingConfig(
+        model_name_or_path="test", mode="text", pack_sequences=True, max_length=8, num_proc=workers
+    )
+    actual = tokenize_dataset(source, tokenizer, config)
+    expected = source.map(
+        build_text_row_processor(tokenizer, 8, truncate=False), remove_columns=source.column_names
+    ).filter(is_valid_example)
+    assert expected.features == actual.features
+    assert actual.to_dict() == expected.to_dict()
+    stock = coordinated_pack(expected, 8, num_proc=workers)
+    candidate = coordinated_pack(actual, 8, num_proc=workers)
+    assert stock.to_dict() == candidate.to_dict()
+    collate = DataCollatorWithPacking(tokenizer)
+    stock_batch = collate([stock[0], stock[-1]])
+    candidate_batch = collate([candidate[0], candidate[-1]])
+    assert stock_batch.keys() == candidate_batch.keys()
+    for field in stock_batch:
+        assert stock_batch[field].equal(candidate_batch[field])
+    with pytest.raises(ValueError, match="Every example"):
+        tokenize_dataset(source.select(range(32)), tokenizer, config)

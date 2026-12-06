@@ -143,7 +143,7 @@ def _drop_rejected_rows(
             _raw_text_validity,
             desc=f"filtering {split_name}",
             batched=True,
-            num_proc=1,
+            num_proc=resolve_map_num_proc(config.num_proc),
         ).with_format(
             original_format["type"],
             columns=original_format["columns"],
@@ -272,6 +272,7 @@ def tokenize_dataset(
         config.mode == "text"
         and config.tokenizer_backend == "hf"
         and isinstance(tokenizer, PreTrainedTokenizerFast)
+        and dataset.format["type"] is None
         and config.text_field in dataset.column_names
     )
     if batched:
