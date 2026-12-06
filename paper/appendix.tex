@@ -1,0 +1,27 @@
+\appendix
+\section{Reproduction and provenance}
+The benchmark uses FineWeb-Edu sample-10BT at revision \texttt{87f09149ef47}. The tokenizer is \path{Qwen/Qwen3-4B-Instruct-2507} at revision \texttt{cdbee75f17c0}. The input text hash begins \texttt{387c4828c71b}. The stock profile used Python 3.12.3, Transformers 5.24.1, Datasets 5.0.1, Tokenizers 0.23.1 and PyArrow 24.0.0. The Datasets paper describes the underlying data library; the change is in Halo's preprocessing integration. FineWeb-Edu uses ODC-By 1.0 and the dataset card also identifies Common Crawl terms. The Qwen tokenizer release is Apache-2.0. Halo has supplemental license terms in its repository. The release includes code and measurement records. The official driver fetches the upstream sample.
+
+From the checkout in the Halo image, give the process at least 16 available CPUs and set \texttt{REF\_ROOT} to empty persistent scratch. Execute the following from the repository root:
+\begin{verbatim}
+python scripts/benchmarks/reference/compare.py run \
+  qwen3-4b-data-processing-cpu16 \
+  --base b33183caa566f75af85d7d9d71b53f28ac91bd47 --repeats 3
+\end{verbatim}
+The supplementary worker profile records process CPU time under instrumentation. A local timer control made the mixed-type scan roughly 55 times slower with the profiler enabled. Its call counts are informative, but its elapsed fractions cannot predict savings. The project records this failed attribution in the stock profile report. The code and paper preparation used OpenAI Codex. No model weights were updated for these experiments.
+
+\section{Process memory}
+We separately sampled the full process tree while running the one-command Qwen measurement once on stock and once on the selected version, on a single CPU XL host. RSS sums count shared pages once per process. Proportional set size (PSS) apportions them across processes. Reading process memory is intrusive, so these launches are excluded from the official timing comparison. Sampling can miss a brief peak.
+\begin{figure}[ht]
+\centering
+\includegraphics[width=.86\linewidth]{figures/memory.pdf}
+\caption{Memory observations over one full Qwen launch per version. Each curve includes the command setup.}
+\end{figure}
+
+The Hugging Face Datasets library already maps Apache Arrow batches and Halo already uses TRL's packer. The implementation reuses those facilities. The contribution is the raw-text map and validity predicate in Halo. The release's related-work record links the Arrow list layout, Datasets storage documentation, Halo's coordinated packer and the stock preparation path. The public writeup identifies the original assets and their owners.
+
+In one separately instrumented Qwen comparison, sampled peak process-tree RSS was 25.17 GiB on stock and 24.78 GiB on the selected version. Peak PSS was 6.80 and 6.02 GiB, respectively. Shared pages contribute to multiple processes in the summed RSS.
+
+The independent tokenizer was \texttt{openai/gpt-oss-20b} at revision \texttt{6cee5e81ee83}. Both model families used the same documents. The untested Gemma, Mistral, Nemotron, Inkling and Muse rows carry no reported performance claim.
+
+The primary RTX job ran for 462 seconds including fixtures, a cold-scratch reproduction and the matched comparison. At the Jobs rate of USD 2.75/hour, its running time corresponds to USD 0.35 before billing rounding. The GPT-OSS transfer job of the selected implementation ran for 726 seconds on CPU XL at USD 1/hour. Job-level compute accounting for all arms, including inconclusive experiments, is provided with the public artifacts.

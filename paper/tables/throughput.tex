@@ -1,0 +1,15 @@
+\begin{tabular}{lrrr}
+\toprule
+Workload & Stock rows/s & Candidate rows/s & Kit ratio \\
+\midrule
+Stock A/A & 2,310.5 & 2,300.4 & 1.000 \\
+Batched calls & 1,548.4 & 1,565.6 & 1.000 \\
+Batched + mask & 1,637.9 & 1,875.5 & 1.145 \\
+Fused columns & 1,700.9 & 1,967.8 & 1.000 \\
+Mask reproduction & 3,695.9 & 4,539.3 & 1.228 \\
+Fused reproduction & 3,769.9 & 4,756.0 & 1.262 \\
+Mask only & 1,952.7 & 2,084.7 & 1.068 \\
+GPT-OSS, fused & 1,652.5 & 1,981.6 & 1.000 \\
+GPT-OSS, mask & 1,698.3 & 1,986.5 & 1.170 \\
+\bottomrule
+\end{tabular}

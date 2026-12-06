@@ -1,44 +1,21 @@
-# Submission
+# Arrow mask checks speed up the packed Qwen raw-text bake
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
+**Track** `opt-hf` · **Category** `data-processing` · **Team lead** @sdivyanshu90
 
-## Track
+The public branch is **arrowflow-opt-hf**. The reference row is `qwen3-4b-data-processing-cpu16` for `Qwen/Qwen3-4B-Instruct-2507`. There are no partner-track entries.
 
-- Track: opt-hf
-- Model: Qwen/Qwen3-4B-Instruct-2507
-- Category (optimization tracks): data-processing
-- Reference row (optimization tracks): qwen3-4b-data-processing-cpu16
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: @sdivyanshu90
-- Branch of the public fork that holds the final code: <!-- for example work -->
+Halo groups independent raw documents for native tokenization, preserves the scalar EOS and truncation policy, and checks rejection using bounded slices of the raw-text attention mask. The filter reads the first mask value of each nonempty row before packing.
 
-## What changed and why
-
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
-
-## Result
-
-The stock Qwen A/A baseline is complete. All six measured launches passed the official input and output integrity checks. The kit judged the difference between the identical arms within noise. See [the pilot report](../artifacts/qwen-stock-aa/README.md). Candidate performance awaits an implementation and a separate A/B run.
-
-## How to reproduce
+Median throughput increased from **3,695.9 to 4,539.3 rows/s**. All ordered digest and whole-launch checks passed. The [official report](../artifacts/qwen-final/result.json) records every repeat.
 
 ```bash
-# the one command from run.command in submission.yaml
+python scripts/benchmarks/reference/compare.py measure qwen3-4b-data-processing-cpu16
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+Allow 2 minutes from cold scratch on the measured RTX 6000 PRO host. The workload uses its CPUs. Measured offline CPU raw-text preparation with native HF tokenizers. Training steps, conversational rendering, model quality and multi-node workloads are outside this evaluation.
 
-## What it builds on
-
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
-
-## Limits
-
-<!-- Where it does not help, what it costs, what you did not test. -->
+This work builds on White Circle Halo, Hugging Face Datasets, Transformers and Tokenizers, Apache Arrow, TRL, Qwen3-4B-Instruct-2507, FineWeb-Edu and the OpenAI GPT-OSS tokenizer used for the supporting comparison. [Public writeup and preprint](https://huggingface.co/spaces/sdivyanshu90/arrowflow-halo)
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: @sdivyanshu90, 2026-12-05
+Rules read and accepted by @sdivyanshu90, 2026-12-05.

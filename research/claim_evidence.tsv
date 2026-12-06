@@ -1,0 +1,27 @@
+claim	value	source
+qwen-batched throughput	base 1548.371, candidate 1565.558 rows/s, official ratio 1.0000	artifacts/qwen-batched/result.json
+qwen-batched-mask throughput	base 1637.894, candidate 1875.469 rows/s, official ratio 1.1450	artifacts/qwen-batched-mask/result.json
+qwen-final throughput	base 3695.901, candidate 4539.265 rows/s, official ratio 1.2282	artifacts/qwen-final/result.json
+qwen-fused throughput	base 1700.883, candidate 1967.768 rows/s, official ratio 1.0000	artifacts/qwen-fused/result.json
+qwen-fused-final throughput	base 3769.886, candidate 4756.016 rows/s, official ratio 1.2616	artifacts/qwen-fused-final/result.json
+qwen-mask-only throughput	base 1952.744, candidate 2084.723 rows/s, official ratio 1.0676	artifacts/qwen-mask-only/result.json
+qwen-stock-aa throughput	base 2310.536, candidate 2300.384 rows/s, official ratio 1.0000	artifacts/qwen-stock-aa/result.json
+transfer throughput	base 1698.283, candidate 1986.452 rows/s, official ratio 1.1697	artifacts/transfer/result.json
+transfer-fused throughput	base 1652.456, candidate 1981.650 rows/s, official ratio 1.0000	artifacts/transfer-fused/result.json
+base median load	2.531 seconds	artifacts/qwen-final/evidence.tar.gz
+base median map operation (tokenizing train)	19.226 seconds	artifacts/qwen-final/evidence.tar.gz
+base median filter operation (filtering train)	4.467 seconds	artifacts/qwen-final/evidence.tar.gz
+base median packing the train split	0.628 seconds	artifacts/qwen-final/evidence.tar.gz
+base median write	0.240 seconds	artifacts/qwen-final/evidence.tar.gz
+base output	22199 rows, 90590358 tokens, f96a80787a9fa0b95ae2d88fb1ee81558235df3e703c5043fb928f9cd61f4211	artifacts/qwen-final/evidence.tar.gz
+base sampled peak summed RSS and PSS	27026685952 and 7303126016 bytes	artifacts/memory/evidence.tar.gz
+head median load	2.526 seconds	artifacts/qwen-final/evidence.tar.gz
+head median map operation (tokenizing train)	18.166 seconds	artifacts/qwen-final/evidence.tar.gz
+head median filter operation (filtering train)	0.423 seconds	artifacts/qwen-final/evidence.tar.gz
+head median packing the train split	0.591 seconds	artifacts/qwen-final/evidence.tar.gz
+head median write	0.252 seconds	artifacts/qwen-final/evidence.tar.gz
+head output	22199 rows, 90590358 tokens, f96a80787a9fa0b95ae2d88fb1ee81558235df3e703c5043fb928f9cd61f4211	artifacts/qwen-final/evidence.tar.gz
+head sampled peak summed RSS and PSS	26606022656 and 6459468800 bytes	artifacts/memory/evidence.tar.gz
+Stock profile	50.45 s tokenization, 7.66 s filtering, 1.73 s packing out of 65.57 s	artifacts/qwen-stock-profile/full/recording.json
+Worker calls	8192 native encode calls for 8192 documents	artifacts/qwen-stock-profile/workers.tar.gz
+Fresh command	68 seconds	artifacts/qwen-final/cold-seconds.txt

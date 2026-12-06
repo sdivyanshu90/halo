@@ -10,3 +10,5 @@ python3 research/profiling/unpack.py job.log artifacts/qwen-stock-profile worker
 ```
 
 The archive includes worker frame summaries, configuration, logs and JSON records. Dataset and model files stay on the runner.
+
+`sample_memory.py` records a supplementary process-tree RSS/PSS series during an ordinary single-checkout `compare.py measure`. It takes a label and an absolute checkout path, reads the row ID from `AF_ROW`, and writes its observations beside the unmodified kit records. The separate diagnostic used a stock worktree followed by the selected worktree in the same image. To repeat on a fresh runner, create `/tmp/af-proof`, set `AF_ROW=qwen3-4b-data-processing-cpu16`, then invoke the script once with `base /path/to/stock` and once with `head /path/to/selected`. The sampler reads the processes sequentially and pauses one second between scans. Memory totals are snapshots across processes and sampling alters timing.

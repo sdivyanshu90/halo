@@ -1,0 +1,68 @@
+\documentclass{article}
+\usepackage[preprint]{neurips_2026}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,graphicx,amsmath,url,xcolor}
+\usepackage[hidelinks]{hyperref}
+\title{ArrowFlow: Measuring Batched Raw-Text Preparation in Halo}
+\author{\texttt{@sdivyanshu90}}
+\begin{document}
+\maketitle
+\begin{abstract}
+Training starts with an offline bake that tokenizes documents, rejects invalid rows, packs variable-length sequences, and writes a reusable dataset. We studied that bake in Halo using a fixed FineWeb-Edu sample. In a stock Qwen run, tokenization occupied 50.45 of 65.57 seconds, whereas packing occupied 1.73 seconds. A worker trace found one native tokenizer invocation per document. We compare document batching, a columnar rejection check and direct construction of typed Arrow columns against stock Halo, with the same CPU allocation and ordered output checks. \input{outcome.tex}
+\end{abstract}
+
+\section{Workload and mechanism}
+The measured input is the first 100,000 rows of the competition's pinned FineWeb-Edu parquet source. A document stays independent through tokenization. The reference recipe appends the end-of-sequence token (EOS) and uses best-fit-decreasing packing at a length of 4,096. The stock Qwen bake produced 22,199 packed rows containing 90,590,358 tokens. One row's token IDs and its document lengths determine the boundaries seen by the training collator.
+
+Halo already uses Hugging Face Datasets \citep{lhoest-etal-2021-datasets} for Arrow storage and calls the TRL packer on Arrow slices. The inspected packer occupied 2.6\% of the measured bake. Even a cost-free packer would have left nearly all of that run intact. We instead followed a tokenizer call through the production row map. On an 8,192-document prefix, 16 workers made 8,192 calls to the native batch encoder.
+
+The first change groups up to 32 documents per map invocation. Valid strings go to the tokenizer together. Each output is paired with its original document in order; truncation, EOS insertion, and the typed rejection sentinel retain their scalar behavior. The selected change uses the raw-text mask invariant. the producer emits one bit per token, all ones for a retained nonempty row and a single zero for a rejected input. A row with no tokens has an empty mask. The first mask value and the adjacent offsets suffice to decide retention. The implementation reads those values from bounded Arrow slices. It retains the existing policy for other producers. An experimental third variant fuses rejection with encoding. After applying the same per-document rules, the producer writes the retained token lists into an Arrow array of 32-bit integers. The attention mask uses the same list offsets and a contiguous buffer of 8-bit ones. This removes the second dataset pass. Custom input formats, name collisions and unsupported tokenizer configurations retain the scalar path. The production packer, output schema and benchmark files are stock.
+
+For example, a whitespace-only string can encode to no tokens before EOS insertion. Rejecting it at that point would lose an EOS-only row. A literal fixture checks this case along with empty input, Unicode and truncation at the EOS boundary. A negative control changes two ordered token IDs while preserving token count and verifies that the digest changes.
+
+Let $o_i$ and $o_{i+1}$ be adjacent list offsets and $m$ the mask child array. Under the raw producer's contract the filter keeps row $i$ exactly when $o_{i+1}>o_i$ and $m[o_i]=1$. The offset check makes empty slices safe. With a bounded Arrow batch the decision work scales with the number of documents, independent of the tokens in each document. Stock packing still handles the full retained sequence.
+
+\begin{figure}[!htb]
+\centering
+\fbox{\strut Raw documents}\enspace$\rightarrow$\enspace
+\fbox{\strut Tokenize and append EOS}\enspace$\rightarrow$\enspace
+\fbox{\strut Validate masks}\\[4pt]
+$\downarrow$\\[3pt]
+\fbox{\strut Pack document boundaries}\enspace$\rightarrow$\enspace
+\fbox{\strut Write and reload artifact}
+\caption{Conceptual data path. Grouping changes the unit of an encoder invocation; every document still has its own output boundary.}
+\end{figure}
+
+\section{Evaluation}
+Each matched run used the official Halo reference driver on the same node for both arms. One cold warm-up per arm precedes three interleaved measured launches per arm. The primary rate divides input documents by seconds from preparation through artifact readback. The driver separately checks whole-launch time, CPU pinning, sample and tokenizer identity, and ordered digests of token IDs and document lengths. We report each arm's median. The official ratio assigns 1.000 to changes inside the run's noise margin. With three repeats per arm we report the observed spread and avoid a population confidence claim. The development jobs used Hugging Face Jobs CPU XL. The recorded baseline commit starts with \texttt{b33183ca}.
+
+\begin{table}[!htb]
+\centering
+\input{tables/throughput.tex}
+\caption{Matched throughput within each job. The A/A row runs identical source. Absolute rates vary with host and tokenizer. Ratios of 1.000 with differing medians denote changes inside the kit noise margin.}
+\end{table}
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=.91\linewidth]{figures/throughput.pdf}
+\caption{Every measured repeat. Closely spaced observations can overlap. Read the stock and candidate observations within the same job.}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=.83\linewidth]{figures/stages.pdf}
+\caption{Per-stage medians on the selected Qwen reproduction. Recorded stages exclude some setup and readback time.}
+\end{figure}
+
+\section{Interpretation and limits}
+\input{discussion.tex}
+The ordered output checks cover token IDs and packed document lengths. The differential test also compares the tensors produced by the stock training collator. A cached artifact can serve many epochs, so a shorter bake saves time when the artifact is built. A separate study would have to measure chat rendering, completion masking, sustained trainer throughput and broader model coverage. CPU allocations and storage differ across machines. No process-RSS improvement is claimed. The changes operate on public text data; incorrect handling of a boundary could change the supervision supplied to training, motivating exact output checks.
+
+\section{Platforms used}
+Hugging Face Jobs hosted the development comparisons on CPU XL and the reproductions on an RTX 6000 PRO host. Each measured row used 16 pinned CPUs. Hugging Face Hub supplied FineWeb-Edu and the tokenizer files. A public static Space hosts the report and GitHub holds the source, pinned results and launch logs.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+\input{appendix}
+\clearpage
+\input{checklist-answered}
+\end{document}
