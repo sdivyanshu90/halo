@@ -73,9 +73,9 @@ branch and chat-template a raw pretraining corpus. A knob belonging to the other
 that reads each mode-specific knob. `PreprocessingConfig` also refuses `--pack_sequences` with `--is_vlm` and an unknown
 `--packing_strategy`, so every refusal lands before the input is fetched.
 
-For ordinary raw-text datasets, the offline HF fast-tokenizer path groups up to 32 documents per call.
-EOS and truncation still apply independently to each document. The rejection filter reads each mask from its
-Arrow offsets, preserving the original row order and the packing policy.
+For ordinary raw-text datasets with appended EOS and 32-bit vocabulary IDs, the offline HF fast-tokenizer
+path encodes up to 32 independent documents per call and emits retained rows as Arrow lists. The token
+and attention-mask columns share document offsets. EOS, truncation and packing retain their per-document rules.
 
 Over-length rows are dropped in `chat` and `--is_vlm` mode. `--mode text` instead
 truncates each document to `--max_length` (reserving the last slot for the appended EOS), unless

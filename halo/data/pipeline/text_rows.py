@@ -4,6 +4,7 @@ import functools
 from collections.abc import Callable
 from typing import Any
 
+import pyarrow as pa
 from transformers import PreTrainedTokenizer
 
 from halo.data.chat_render import (
@@ -154,7 +155,7 @@ def build_chat_row_processor(
 
 def _finish_text_ids(
     ids: list[int], eos_id: int | None, max_length: int, append_eos: bool, truncate: bool
-) -> dict[str, list[int]]:
+) -> list[int]:
     add_eos = append_eos and eos_id is not None
     # Reserve the last slot for EOS before appending, so an at/over-max_length doc keeps its EOS.
     if truncate:
@@ -163,7 +164,7 @@ def _finish_text_ids(
             ids = ids[:cap]
     if add_eos:
         ids = ids + [eos_id]
-    return {"input_ids": ids, "attention_mask": [1] * len(ids)}
+    return ids
 
 
 def build_text_row_processor(
@@ -183,32 +184,33 @@ def build_text_row_processor(
         if not isinstance(text, str) or not text:
             return build_rejection_row()
         ids = tokenizer(text, add_special_tokens=False, truncation=False)["input_ids"]
-        return _finish_text_ids(ids, eos_id, max_length, append_eos, truncate)
+        ids = _finish_text_ids(ids, eos_id, max_length, append_eos, truncate)
+        return {"input_ids": ids, "attention_mask": [1] * len(ids)}
 
     return process_row
 
 
 def build_text_batch_processor(
     tokenizer: PreTrainedTokenizer, max_length: int, text_field: str, append_eos: bool, truncate: bool
-) -> Callable[[dict[str, list]], dict[str, list[list[int]]]]:
-    """Encode each nonempty document independently in one fast-tokenizer call per map batch."""
+) -> Callable[[dict[str, list]], pa.Table]:
+    """Encode raw text and emit retained rows with the stock Arrow schema."""
     eos_id = tokenizer.eos_token_id
 
     def process_batch(batch):
-        texts = batch[text_field]
-        valid = [text for text in texts if isinstance(text, str) and text]
-        encoded = tokenizer(valid, add_special_tokens=False, truncation=False)["input_ids"] if valid else []
-        if len(valid) != len(encoded):
+        texts = [text for text in batch[text_field] if isinstance(text, str) and text]
+        encoded = (
+            tokenizer(
+                texts, add_special_tokens=False, truncation=False, return_attention_mask=False,
+                return_token_type_ids=False,
+            )["input_ids"]
+            if texts else []
+        )
+        if len(texts) != len(encoded):
             raise ValueError("Batch tokenization returned a different number of documents")
-        ids = iter(encoded)
-        output = {"input_ids": [], "attention_mask": []}
-        for text in texts:
-            if isinstance(text, str) and text:
-                row = _finish_text_ids(next(ids), eos_id, max_length, append_eos, truncate)
-            else:
-                row = build_rejection_row()
-            for key in output:
-                output[key].append(row[key])
-        return output
+        rows = [_finish_text_ids(ids, eos_id, max_length, append_eos, truncate) for ids in encoded]
+        # An empty encoding has an empty mask, which the scalar validity predicate rejects.
+        ids = pa.array([row for row in rows if row], type=pa.list_(pa.int32()))
+        mask = pa.ListArray.from_arrays(ids.offsets, pa.repeat(pa.scalar(1, type=pa.int8()), len(ids.values)))
+        return pa.table({"input_ids": ids, "attention_mask": mask})
 
     return process_batch
