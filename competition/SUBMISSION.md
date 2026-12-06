@@ -19,7 +19,7 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## Result
 
-Awaiting the stock A/A baseline on a 16-CPU runner.
+The stock Qwen A/A baseline is complete. All six measured launches passed the official input and output integrity checks. The kit judged the difference between the identical arms within noise. See [the pilot report](../artifacts/qwen-stock-aa/README.md). Candidate performance awaits an implementation and a separate A/B run.
 
 ## How to reproduce
 
