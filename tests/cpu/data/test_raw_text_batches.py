@@ -82,8 +82,6 @@ def test_bake_matches_scalar_map_and_collator(workers, tmp_path, monkeypatch):
 
 def test_literal_corpus_contract_and_corrupt_digest(tmp_path, monkeypatch):
     """Check IDs and EOS directly and prove that equal shape and token count do not imply integrity."""
-    from scripts.benchmarks.reference.preparation import digest_rows
-
     monkeypatch.setenv("HF_DATASETS_CACHE", str(tmp_path))
     backend = Tokenizer(models.WordLevel({"<unk>": 0, "<eos>": 1, "a": 2, "b": 3}, unk_token="<unk>"))
     backend.pre_tokenizer = pre_tokenizers.Whitespace()
