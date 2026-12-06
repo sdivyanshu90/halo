@@ -1,45 +1,16 @@
-# Submission
+# DataSuture
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
+- Track: `ft-mistral`
+- Model: `mistralai/Ministral-3-14B-Instruct-2512-BF16`
+- Team lead: @sdivyanshu90
+- Branch of the public fork for final code: `datasuture-ft-mistral`
 
-## Track
+DataSuture trains a model to repair SQL after migrations, preserve correct queries and ask when eligibility is unspecified. An execution oracle verified layout-augmented training demonstrations. Development selection compared the resulting adapter with shuffled and paired curricula.
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+On two independent synthetic schemas, the selected adapter achieved strict action accuracy of 0.7333333333333333 versus 0.0 for the base. The ten cases were repeated over three seeds. A secondary scorer tolerated Markdown fences and newlines inside JSON strings. Under that scorer both models repaired 10 of 18 broken queries. The adapter's transfer benefit came primarily from clean and clarification decisions and adherence to the output contract.
 
-## What changed and why
-
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
-
-## Result
-
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
-
-## How to reproduce
-
-```bash
-# the one command from run.command in submission.yaml
-```
-
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
-
-## What it builds on
-
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
-
-## Limits
-
-<!-- Where it does not help, what it costs, what you did not test. -->
+The manifest's replay command recomputes scores from published predictions. Its live evaluation command generates and scores predictions in the official image. The source includes the DuckDB execution oracle. A portable SQLite scorer agrees with it on all sixty headline decisions. Dataset, adapter and writeup links are in the manifest.
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+Rules read and accepted by @sdivyanshu90 on 2026-12-05, as recorded in the participant's existing competition checkout.
