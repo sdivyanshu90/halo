@@ -14,6 +14,7 @@ from halo.data.pipeline.rejected_rows import is_valid_example
 from halo.data.pipeline.text_rows import build_text_batch_processor, build_text_row_processor
 from halo.data.preprocessed.metadata import PreprocessingConfig
 from halo.data.preprocessed.tokenization import _raw_text_validity, tokenize_dataset
+from scripts.benchmarks.reference.preparation import digest_rows
 
 
 @pytest.mark.parametrize("truncate", [False, True])
