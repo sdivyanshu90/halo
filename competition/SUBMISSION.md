@@ -2,7 +2,7 @@
 
 **Track** `opt-hf` · **Category** `data-processing` · **Team lead** @sdivyanshu90
 
-The public branch is **arrowflow-opt-hf**. The reference row is `qwen3-4b-data-processing-cpu16` for `Qwen/Qwen3-4B-Instruct-2507`. There are no partner-track entries.
+The public branch is **arrowflow-opt-hf**. The reference row is `qwen3-4b-data-processing-cpu16` for `Qwen/Qwen3-4B-Instruct-2507`. The partner track is **Best use of Modal**. The [Modal replay evidence](../artifacts/modal-replay) includes the stock A/A control and the independently reproduced candidate.
 
 Halo groups independent raw documents for native tokenization, preserves the scalar EOS and truncation policy, and checks rejection using bounded slices of the raw-text attention mask. The filter reads the first mask value of each nonempty row before packing.
 
