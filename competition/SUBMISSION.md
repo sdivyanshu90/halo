@@ -9,7 +9,7 @@ update this file in the same commit as the manifest, and state no number here th
 - Model: `Qwen/Qwen3-4B-Instruct-2507`
 - Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
 - Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
+- Best-use tracks: OpenRouter and Nebius Token Factory
 - Team lead: @sdivyanshu90
 - Branch of the public fork that holds the final code: `work`
 
@@ -32,6 +32,10 @@ The matched benchmark ran on one RTX 6000 PRO. The GPU evaluation took 5.7 minut
 ## What it builds on
 
 <!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+
+## Platforms used
+
+On 45 assertions from 24 held-out task groups, two OpenRouter reviewers and a Nebius repair model raised exact assertions from 24 to 33. Applying the Nebius model on every case yielded 34. Both reviewers had to accept to keep an assertion. Otherwise the rule routed it to the independently generated correction. All 45 corrections were generated for comparison. Replay selected 20 of them, correcting nine original errors with zero exact assertions lost. OpenRouter served Gemma 3 27B and GPT-OSS 20B as independent reviewers (90 requests, $0.001899389 total reported). Nebius Token Factory served Qwen3 30B A3B for blind corrections (45 requests, 4,810 input and 426 output tokens). Each service received only the written rules and inputs. Reviewers also saw the proposed assertion. This follow-up selected up to one exact and one incorrect assertion per group from the frozen seed-73 step-216 ledger. The sample deliberately overrepresents errors. It measures assertion repair, a different outcome from the original regression-detection benchmark. [Recorded predictions and executable check](https://github.com/sdivyanshu90/halo/tree/work/artifacts/partner-audit)
 
 ## Limits
 
