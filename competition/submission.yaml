@@ -1,6 +1,7 @@
 schema: 1
 track: ft-gemma
-partner_tracks: []
+partner_tracks:
+- white-circle
 title: 'EffectLedger: recovering an uncertain purchase with Gemma'
 description: A 270M-parameter Gemma model chooses whether to check status, retry a
   deduplicated purchase, or escalate after a timeout. We trained 368,640 query and
@@ -56,8 +57,13 @@ partner:
   used: One Modal H100 trained 48 optimizer steps and evaluated base and adapter with
     three seeds. The measured function interval for training and evaluation was 127
     seconds. A separate local RTX 3050 development run reached 86/108 exact answers.
-    Hugging Face hosts the base, adapter, training data and public writeup.
-  url: https://modal.com/apps/divyanshu74-80/main/ap-3UQNF0vGUyOy5BwR65EunG
+    Hugging Face hosts the base, adapter, training data and public writeup. White
+    Circle scored 23 distinct generated decisions and two controls under a request-scoped
+    policy. The live rewards were reused for repeated actions in 40 completions. A
+    separate Modal H100 ran two 12-step Halo GRPO updates and six evaluations in 201
+    seconds. Both updates started from identical supervised weights and saw identical
+    sampled completions. Only the reward source changed.
+  url: https://huggingface.co/spaces/sdivyanshu90/effectledger-gemma-halo
   video: ''
 final_review: false
 trajectories: []
@@ -68,6 +74,7 @@ builds_on:
 writeup: https://huggingface.co/spaces/sdivyanshu90/effectledger-gemma-halo
 artifacts:
 - projects/track_pilots/evidence/compact-gemma
+- projects/track_pilots/evidence/whitecircle-grpo
 agents:
 - name: Codex
   model: GPT-6
@@ -82,3 +89,15 @@ limitations: All cases use one policy and synthetic contracts. A deterministic i
 extra:
   model: google/gemma-3-270m-it
   training_seed: 73
+  white_circle:
+    checkpoint: https://huggingface.co/sdivyanshu90/effectledger-gemma-whitecircle-grpo/tree/0b4d2358d978670e2b631eab81c8b5fbbcedeaa0
+    recipe: projects/track_pilots/recovery-grpo.yaml
+    summary: projects/track_pilots/evidence/whitecircle-grpo/summary.json
+    accuracy_on_108:
+      sft: 92
+      white_circle_grpo: 38
+      rule_grpo: 70
+    transfer_accuracy_on_48:
+      sft: 4
+      white_circle_grpo: 3
+      rule_grpo: 4
