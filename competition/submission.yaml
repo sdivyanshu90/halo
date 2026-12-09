@@ -62,7 +62,12 @@ partner:
     policy. The live rewards were reused for repeated actions in 40 completions. A
     separate Modal H100 ran two 12-step Halo GRPO updates and six evaluations in 201
     seconds. Both updates started from identical supervised weights and saw identical
-    sampled completions. Only the reward source changed.
+    sampled completions. Only the reward source changed. White Circle provided the
+    81 retained trajectory grades and 54 preliminary grades excluded from training.
+    OpenRouter generated reader training language with GPT-4o-mini and independent
+    evaluation wording with Gemma 3 27B. A local RTX 3050 trained both adapters. A
+    separate Modal H100 reproduced every final and control action from the local run
+    across 944 cases.
   url: https://huggingface.co/spaces/sdivyanshu90/effectledger-gemma-halo
   video: ''
 final_review: false
@@ -75,6 +80,7 @@ writeup: https://huggingface.co/spaces/sdivyanshu90/effectledger-gemma-halo
 artifacts:
 - projects/track_pilots/evidence/compact-gemma
 - projects/track_pilots/evidence/whitecircle-grpo
+- projects/track_pilots/evidence/whitecircle-repair
 agents:
 - name: Codex
   model: GPT-6
@@ -101,3 +107,11 @@ extra:
       sft: 4
       white_circle_grpo: 3
       rule_grpo: 4
+  white_circle_repair:
+    checkpoint: https://huggingface.co/sdivyanshu90/effectledger-gemma-recovery-v2/tree/a2370245543068b645a60d0510f4f4c6c8cb8af3
+    results: projects/track_pilots/evidence/whitecircle-repair/results.json
+    agent_entry: projects/track_pilots/recovery_state_agent.py
+    h100_correct: 930
+    h100_total: 944
+    unsafe_retry_recommendations: 14
+    unsafe_retries_authorized_with_service_metadata: 0
