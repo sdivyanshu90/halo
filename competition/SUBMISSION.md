@@ -1,44 +1,27 @@
-# Submission
+# Faster packed text preparation for Mistral-Small-4-119B-2603
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
+**Track** `opt-mistral` · **Category** `data-processing` · **Team lead** @sdivyanshu90
 
-## Track
+The public branch is **arrowflow-opt-mistral**. The reference row is `mistral-small-4-data-processing-cpu16` for `mistralai/Mistral-Small-4-119B-2603`.
 
-- Track: opt-hf
-- Model: Qwen/Qwen3-4B-Instruct-2507
-- Category (optimization tracks): data-processing
-- Reference row (optimization tracks): qwen3-4b-data-processing-cpu16
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: @sdivyanshu90
-- Branch of the public fork that holds the final code: <!-- for example work -->
+The candidate batches independent raw documents for native tokenization and checks the first attention-mask value of each nonempty raw-text row in bounded Arrow slices before packing. It preserves document order, token IDs, and the stock rejection policy.
 
-## What changed and why
+On the official CPU row with 16 pinned CPUs on one H100 host, throughput rose from 3,584.1 to 4,360.1 rows/s. The reference kit reported a 21.65% gain. The stock-versus-stock control scored 1.000. Both arms passed the kit checks. [Official reports and provenance](https://github.com/sdivyanshu90/halo/tree/arrowflow-opt-mistral/artifacts/transfer-mistral-h100)
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
-
-## Result
-
-The stock Qwen A/A baseline is complete. All six measured launches passed the official input and output integrity checks. The kit judged the difference between the identical arms within noise. See [the pilot report](../artifacts/qwen-stock-aa/README.md). Candidate performance awaits an implementation and a separate A/B run.
-
-## How to reproduce
-
-```bash
-# the one command from run.command in submission.yaml
+```sh
+python scripts/benchmarks/reference/compare.py measure mistral-small-4-data-processing-cpu16
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+The measured implementation is shared with our published ArrowFlow Hugging Face optimization entry. This entry independently measures the partner-family workload. Third-party components include White Circle Halo, Hugging Face Datasets, Transformers and Tokenizers, Apache Arrow, FineWeb-Edu and the partner tokenizer.
 
-## What it builds on
+## Platforms used
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+Modal provided one H100 host, 16 requested CPU cores and 64 GiB memory. Each comparison used one discarded warm-up and three measured launches per side. The workload runs on the CPUs. [Modal run](https://modal.com/apps/divyanshu74-80/main/ap-trcwY0pS0xaGhlojqckhta). [Public writeup](https://huggingface.co/spaces/sdivyanshu90/arrowflow-mistral-halo).
 
-## Limits
+## Limitations
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+This result covers the fixed CPU data-processing workload and tokenizer on this host. Training-step speed and trained model quality were outside this benchmark.
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: @sdivyanshu90, 2026-12-05
+Rules read and accepted by @sdivyanshu90, 2026-12-05.
