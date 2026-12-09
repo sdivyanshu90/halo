@@ -1,45 +1,21 @@
-# Submission
+# EffectLedger: recovering an uncertain purchase with Gemma
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
+Track `ft-gemma`. Team lead @sdivyanshu90. Public branch `effectledger-ft-gemma`.
 
-## Track
+A 270M-parameter Gemma model chooses whether to check status, retry a deduplicated purchase, or escalate after a timeout. We trained 368,640 query and value LoRA parameters with Halo on 96 procedurally labeled examples.
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+The held-out set has 36 cases across six purchase groups, each with six contract variants. On one H100, the base produced 0/108 exact actions across three seeds. The reloaded adapter produced 92/108 (85.19%). Accepting any response with the correct action as its only action keyword gave 29/108 for the base and 92/108 for the adapter.
 
-## What changed and why
+## Reproduce
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+Use `python -m projects.track_pilots.reproduce_recovery train /tmp/recovery-train` and follow the three-seed evaluation commands in the [writeup](https://huggingface.co/spaces/sdivyanshu90/effectledger-gemma-halo).
 
-## Result
+## Platforms used
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+One Modal H100 trained 48 optimizer steps and evaluated base and adapter with three seeds. The measured function interval for training and evaluation was 127 seconds. A separate local RTX 3050 development run reached 86/108 exact answers. Hugging Face hosts the base, adapter, training data and public writeup.
 
-## How to reproduce
+## Scope and attribution
 
-```bash
-# the one command from run.command in submission.yaml
-```
+All cases use one policy and synthetic contracts. A deterministic implementation of the stated rule solves every case. The adapter got 54/54 lookup decisions, 14/18 retry decisions and 24/36 escalation decisions right. These decisions were evaluated offline. They do not establish safe deployment for real purchases. This work builds on White Circle Halo, Google Gemma, Transformers and PEFT.
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
-
-## What it builds on
-
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
-
-## Limits
-
-<!-- Where it does not help, what it costs, what you did not test. -->
-
-## Acknowledgment
-
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+Rules read and accepted by @sdivyanshu90, 2026-12-05.
