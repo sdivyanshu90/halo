@@ -1,45 +1,21 @@
-# Submission
+# Rewind temporal evidence selection
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
+Team lead: @sdivyanshu90. Track: ft-nemotron. Model: nvidia/OpenReasoning-Nemotron-1.5B.
 
-## Track
+Given a target date and a knowledge cutoff, identify the latest usable notice or abstain. Halo SFT trained a rank-8 LoRA on 512 synthetic date-relation examples. The same preprocessing and deterministic ranking were applied to both arms.
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+One RTX PRO 6000 reproduced the frozen local predictions. Across three disjoint cohorts of 64 two-query histories each, the base selected the correct notice on 192/384 and the adapter on 384/384. Both queries were correct in 0/192 and 192/192 histories, respectively. The normalized relation vocabulary is finite; the deterministic calendar rule also solves all cases. Direct-answer SFT regressed on development data. Full details are in the [public writeup](https://huggingface.co/spaces/sdivyanshu90/rewind-nemotron-halo).
 
-## What changed and why
+## Reproduce
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
-
-## Result
-
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
-
-## How to reproduce
+Use the shipped Halo image. From the checkout root run the following command.
 
 ```bash
-# the one command from run.command in submission.yaml
+python projects/rewind/reproduce.py eval --out "$(mktemp -d)" --adapter-revision cf49dcf937bb42519b3cf0855619c29eca08b920
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
-
-## What it builds on
-
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
-
-## Limits
-
-<!-- Where it does not help, what it costs, what you did not test. -->
+[Weights](https://huggingface.co/sdivyanshu90/rewind-openreasoning-nemotron-1.5b) · [Synthetic data](https://huggingface.co/datasets/sdivyanshu90/rewind-temporal-notices) · [GPU replay](https://huggingface.co/jobs/sdivyanshu90/6b1a0bf627757469b9713346).
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+Rules read and accepted by @sdivyanshu90, 2026-12-05.
