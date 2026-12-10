@@ -1,45 +1,19 @@
-# Submission
+# CounterProof
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
+Team lead: @sdivyanshu90. Track: ft-gpt-oss. Model: openai/gpt-oss-20b.
 
-## Track
+Verify whether an executed invoice transition refutes a natural-language bound on price decreases. Each held-out history supplies an execution trace where the observed decrease equals the stated limit. An inclusive contract and a strict contract give opposite labels. Prices and quantities vary across worlds. Train and test reuse the same twelve policy formulations. The model selects Y or N. An independent integer comparison supplies the label.
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+On an NVIDIA H200, correct answers increased from 49/96 to 93/96. The independent checkpoint reload reproduced every single prediction. The executable transition and its price decrease are supplied. This evaluates certificate verification, not open-ended witness discovery. The grammar and range of prices are synthetic.
 
-## What changed and why
+[Public writeup](https://huggingface.co/spaces/sdivyanshu90/counterproof-gpt-oss-halo) · [Public model](https://huggingface.co/sdivyanshu90/counterproof-gpt-oss-adapter/tree/267819b74d229a4dbc3aa15a0330eb2aee4d454a) · [Dataset](https://huggingface.co/datasets/sdivyanshu90/counterproof-gpt-oss-cases)
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
-
-## Result
-
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
-
-## How to reproduce
+## Reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+python projects/posttraining/experiment.py gpt --out "$(mktemp -d)" --steps 256 --adapter sdivyanshu90/counterproof-gpt-oss-adapter --adapter-revision 267819b74d229a4dbc3aa15a0330eb2aee4d454a
 ```
-
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
-
-## What it builds on
-
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
-
-## Limits
-
-<!-- Where it does not help, what it costs, what you did not test. -->
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+Rules read and accepted by @sdivyanshu90, 2026-12-05.
