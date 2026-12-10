@@ -1,45 +1,19 @@
-# Submission
+# LoopTutor
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
+Team lead: @sdivyanshu90. Track: ft-inkling. Model: thinkingmachines/Inkling-2-Mini.
 
-## Track
+Choose the minimal set of changed values after editing the source of a capped dependency graph. The exact patch includes the edited source when it changes and all downstream values that changed. The 48 histories each have one control and one edit. Node names, unit prices, and cap values vary. The presented choices include plausible superfluous and missing updates.
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+On an NVIDIA H200, correct answers increased from 43/96 to 92/96. The independent checkpoint reload reproduced every single prediction. This is four-way selection on synthetic three-node graphs. It does not measure free-form patch generation or larger dependency graphs.
 
-## What changed and why
+[Public writeup](https://huggingface.co/spaces/sdivyanshu90/looptutor-inkling-halo) · [Public model](https://huggingface.co/sdivyanshu90/looptutor-inkling-adapter/tree/7d98ed31b2198b8884669efde83a792360e574d5) · [Dataset](https://huggingface.co/datasets/sdivyanshu90/looptutor-inkling-cases)
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
-
-## Result
-
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
-
-## How to reproduce
+## Reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+python projects/posttraining/experiment.py inkling --out "$(mktemp -d)" --steps 80 --adapter sdivyanshu90/looptutor-inkling-adapter --adapter-revision 7d98ed31b2198b8884669efde83a792360e574d5
 ```
-
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
-
-## What it builds on
-
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
-
-## Limits
-
-<!-- Where it does not help, what it costs, what you did not test. -->
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+Rules read and accepted by @sdivyanshu90, 2026-12-05.
