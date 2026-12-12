@@ -6,7 +6,7 @@ description: The candidate batches independent raw documents for native tokeniza
   and checks the first attention-mask value of each nonempty raw-text row in bounded
   Arrow slices before packing. It preserves document order, token IDs, and the stock
   rejection policy.
-base_commit: b33183caa566f75af85d7d9d71b53f28ac91bd47
+base_commit: "b33183caa566f75af85d7d9d71b53f28ac91bd47"
 run:
   command: python scripts/benchmarks/reference/compare.py measure gpt-oss-20b-data-processing-cpu16
   config: scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml
@@ -73,13 +73,9 @@ artifacts:
 agents:
 - name: Codex
   model: GPT-6
-notes: The measured implementation is shared with our published ArrowFlow Hugging
-  Face optimization entry. This entry independently measures the partner-family workload.
-  Modal provided one H100 host, 16 requested CPU cores and 64 GiB memory. Each comparison
-  used one discarded warm-up and three measured launches per side. The workload runs
-  on the CPUs.
+notes: "All seven ArrowFlow branches measure the same implementation on separate reference rows. Modal provided one H100 host, 16 requested CPU cores and 64 GiB memory. Each comparison used one discarded warm-up and three measured launches per side. The workload runs on the CPUs. The stock-versus-stock control scored 1.000. The original candidate.json and result.json have identical bytes."
 limitations: This result covers the fixed CPU data-processing workload and tokenizer
   on this host. Training-step speed and trained model quality were outside this benchmark.
 extra:
-  model: openai/gpt-oss-20b
-  reference_row: gpt-oss-20b-data-processing-cpu16
+  model: "openai/gpt-oss-20b"
+  reference_row: "gpt-oss-20b-data-processing-cpu16"
