@@ -1,30 +1,28 @@
 # Rewind
 
-Team lead @sdivyanshu90. Track `ft-nemotron`. Public branch `rewind-ft-nemotron`. Model ID `nvidia/OpenReasoning-Nemotron-1.5B`.
+Team lead @sdivyanshu90. Branch `rewind-ft-nemotron`. Track `ft-nemotron`. Model `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`.
 
-A price correction may take effect before the buyer knows about it. Rewind asks NVIDIA OpenReasoning-Nemotron-1.5B whether each notice applies on the target date and had appeared by the cutoff. The model sees ISO dates and signed day differences. Code ranks the admitted notices by publication time and abstains when none qualify.
+A rate can apply from Monday but appear on Friday. A Wednesday audit should exclude the new notice even if the service happened on Monday. Rewind reads every marked date as a publication, start, end or internal event. An assignment step reconciles competing roles. Both arms use the same calendar rule and may abstain.
 
-Halo 1.3.0 trained a rank-8 LoRA on 768 distinct prompts for 288 steps with seed 73. Training and evaluation share no prompts or signed offset triples. On one RTX PRO 6000 the base and adapter used identical NF4 settings across three test cohorts. Exact selection rose from 120/384 to 383/384. The base answered both queries correctly in 0/192 histories and the adapter in 191/192. Ignoring publication gave 336/384. The adapter missed a notice on its closing date in group 19015.
+Halo 1.3.0 trained rank-16 LoRA on 1,037 available date questions from 96 histories. We used batch size two, 480 optimizer steps, seed 73 and learning rate 0.00018. One RTX PRO 6000 ran the comparison. The test contains three cohorts of 24 histories with six related questions each. Correct selections rose from 343/432 to 427/432. All six were right in 37/72 and 69/72 histories. The adapter correctly abstained on all 144 queries without a public match. It missed one eligible notice and picked the wrong notice four times.
+
+On harder language, correct selection rose from 141/216 to 192/216. Three extra seeds gave 156/216 and 214/216. A character matching baseline scored 231/432 on the main set but tied the adapter on all 432 simpler publication swaps. Queries within a history are dependent.
 
 ## Reproduce
 
-Run from the Halo checkout to score both arms on the same questions.
-
 ```bash
-python projects/rewind/reproduce.py eval --out "$(mktemp -d)" --adapter-revision 7bd283b0414f6d8c853289d2a188957889da9059
+python projects/rewind/lightning.py --steps 480 --train-worlds 96 --split test --worlds 24 --out "$(mktemp -d)" --adapter sdivyanshu90/rewind-lightning-30b --revision d156b730d397aed350472dbac8a16a64f9eed81e
+python projects/rewind/lightning.py --steps 480 --train-worlds 96 --split dev --worlds 12 --out "$(mktemp -d)"
+python projects/rewind/replay_report.py projects/rewind/evidence/lightning/test.json
 ```
 
-The manifest also gives a standalone command for an unmodified checkout. [Per-query results](../projects/rewind/evidence/v2) include both controls. A deterministic calendar rule solves the synthetic cases exactly. The original normalized pilot reused test prompts and has separate evidence.
+## Limits and platforms
 
-Hugging Face Jobs ran training and evaluation. This work builds on White Circle Halo, the NVIDIA Qwen2.5 derivative, Transformers, PEFT and bitsandbytes.
+The data are synthetic English notices with marked ISO dates. The calendar handles inclusive intervals and unique release dates. The model does not parse arbitrary documents or determine the policy. The [earlier 1.5B pilot](../projects/rewind/evidence/v2/run.json) has a different task and adapter.
 
-[Writeup](https://huggingface.co/spaces/sdivyanshu90/rewind-nemotron-halo) · [Adapter](https://huggingface.co/sdivyanshu90/rewind-openreasoning-nemotron-1.5b/tree/7bd283b0414f6d8c853289d2a188957889da9059) · [Data](https://huggingface.co/datasets/sdivyanshu90/rewind-temporal-notices/tree/063c577271877080d6574f0e33bf4a4d9efd0983) · [X post](https://x.com/divsha22/status/2130863524893360511)
+Hugging Face Jobs provided GPUs and the Hub hosts the artifacts. We used White Circle Halo, NVIDIA Nemotron 3.5 Lightning, Transformers and PEFT.
 
-[Run record](../projects/rewind/evidence/v2/run.json)
-
-## Development comparison
-
-Train Lightning to distinguish publication, validity and draft dates. The measurements above describe the published starting point.
+[Writeup](https://huggingface.co/spaces/sdivyanshu90/rewind-nemotron-halo) · [Weights](https://huggingface.co/sdivyanshu90/rewind-lightning-30b/tree/d156b730d397aed350472dbac8a16a64f9eed81e) · [Dataset](https://huggingface.co/datasets/sdivyanshu90/rewind-temporal-notices/tree/e07440f7361d880bca99fcf3bc96354c54601f07) · [Public post](https://x.com/divsha22/status/2130863524893360511) · [Run record](../projects/rewind/evidence/lightning/run.json)
 
 ## Acknowledgment
 

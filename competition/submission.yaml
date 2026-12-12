@@ -1,41 +1,44 @@
 schema: 1
 track: ft-nemotron
 partner_tracks: []
-title: Rewind temporal evidence selection
-description: Rewind reads the effective interval and publication date of each price notice. It admits
-  sources that apply on the target day and were already available at a cutoff. Code selects the
-  latest admitted notice or abstains.
+title: Rewind with Nemotron 3.5 Lightning
+description: A published correction can change the price that applies to a past service. Rewind
+  reads dates in bulletins and answers which notice applied to a service date using only information
+  public by the requested cutoff.
 base_commit: "b33183caa566f75af85d7d9d71b53f28ac91bd47"
 run:
   command: python -c 'from huggingface_hub import snapshot_download as d; import subprocess,sys,tempfile;
-    p=d("sdivyanshu90/rewind-openreasoning-nemotron-1.5b",revision="7bd283b0414f6d8c853289d2a188957889da9059",local_dir=tempfile.mkdtemp(),token=False);
-    subprocess.run([sys.executable,p+"/reproduce.py","eval","--out",tempfile.mkdtemp(),"--adapter",p],check=True)'
-  config: projects/rewind/ranker.yaml
+    p=d("sdivyanshu90/rewind-temporal-notices",repo_type="dataset",revision="e07440f7361d880bca99fcf3bc96354c54601f07",allow_patterns=["runner/**"],local_dir=tempfile.mkdtemp(),token=False)+"/runner";
+    subprocess.run([sys.executable,p+"/projects/rewind/lightning.py",*sys.argv[1:]],check=True)'
+    --steps 480 --train-worlds 96 --split test --worlds 24 --out "$(mktemp -d)" --adapter sdivyanshu90/rewind-lightning-30b
+    --revision d156b730d397aed350472dbac8a16a64f9eed81e
+  config: projects/rewind/evidence/lightning/recipe.yaml
   gpus: 1
   hardware: RTX 6000 PRO
-  minutes: 2
+  minutes: 7
 result:
-  metric: Exact selection of the latest eligible notice or abstention
+  metric: Correct latest notice or justified abstention
   unit: percent
-  baseline: 31.25
-  value: 99.73958333333333
+  baseline: 79.39814814814815
+  value: 98.8425925925926
   repeats: 3
   seed: 73
-  conditions: The same job scored base and adapter across three separate synthetic cohorts, starting
-    at seeds 13000, 17000 and 19000. Each has 64 paired histories and 128 questions, with four notices
-    per question. Deterministic NF4 inference used batch size 32, signed day offsets, ISO dates
-    and the same ranking rule. Scores rose from 120/384 to 383/384. Both questions were correct
-    in 0/192 and 191/192 histories.
+  conditions: One RTX PRO 6000. Three independent cohorts of 24 histories with six queries each.
+    The same 771 marked dates go to both models. We compare four causal next-token scores per date.
+    One identical assignment and inclusive calendar rule selects a notice or abstains for both arms.
+    We score all 432 queries, including 144 with no eligible publication. Exact selection rose from
+    343 to 427. Histories with all six answers correct rose from 37/72 to 69/72. Seeds refer to
+    data generation.
   points:
-  - label: Cohort 13000
-    baseline: 31.25
+  - label: History seed 17333
+    baseline: 76.38888888888889
+    value: 97.91666666666667
+  - label: History seed 27947
+    baseline: 76.38888888888889
+    value: 98.61111111111111
+  - label: History seed 33493
+    baseline: 85.41666666666667
     value: 100.0
-  - label: Cohort 17000
-    baseline: 31.25
-    value: 100.0
-  - label: Cohort 19000
-    baseline: 31.25
-    value: 99.21875
 optimization:
   category: ''
   dataset: ''
@@ -43,47 +46,48 @@ optimization:
   dataset_reason: ''
   post: ''
 finetune:
-  checkpoint: https://huggingface.co/sdivyanshu90/rewind-openreasoning-nemotron-1.5b/tree/7bd283b0414f6d8c853289d2a188957889da9059
-  recipe: projects/rewind/ranker.yaml
-  command: python projects/rewind/reproduce.py train --out "$(mktemp -d)"
+  checkpoint: https://huggingface.co/sdivyanshu90/rewind-lightning-30b/tree/d156b730d397aed350472dbac8a16a64f9eed81e
+  recipe: projects/rewind/evidence/lightning/recipe.yaml
+  command: python projects/rewind/lightning.py --steps 480 --train-worlds 96 --split dev --worlds
+    12 --out "$(mktemp -d)"
   dataset: https://huggingface.co/datasets/sdivyanshu90/rewind-temporal-notices
-  dataset_code: projects/rewind/histories.py
+  dataset_code: projects/rewind/bulletins.py
   generated_with: []
-  eval_command: python projects/rewind/reproduce.py eval --out "$(mktemp -d)" --adapter-revision
-    7bd283b0414f6d8c853289d2a188957889da9059
-  eval_data: https://huggingface.co/datasets/sdivyanshu90/rewind-temporal-notices/tree/063c577271877080d6574f0e33bf4a4d9efd0983
+  eval_command: python projects/rewind/lightning.py --steps 480 --train-worlds 96 --split test --worlds
+    24 --out "$(mktemp -d)" --adapter sdivyanshu90/rewind-lightning-30b --revision d156b730d397aed350472dbac8a16a64f9eed81e
+  eval_data: https://huggingface.co/datasets/sdivyanshu90/rewind-temporal-notices/blob/e07440f7361d880bca99fcf3bc96354c54601f07/lightning/test.jsonl
   post: https://x.com/divsha22/status/2130863524893360511
 partner:
   used: ''
   url: ''
   video: ''
-final_review: false
+final_review: true
 trajectories: []
 builds_on:
 - White Circle Halo 1.3.0
-- nvidia/OpenReasoning-Nemotron-1.5B (Qwen2.5-1.5B derivative)
-- Transformers, PEFT and bitsandbytes
+- nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+- Transformers and PEFT
+- Earlier Rewind pilot on nvidia/OpenReasoning-Nemotron-1.5B
 writeup: https://huggingface.co/spaces/sdivyanshu90/rewind-nemotron-halo
 artifacts:
+- projects/rewind/evidence/lightning
 - projects/rewind/evidence/v2
 agents:
 - name: Codex
   model: GPT-6
-notes: Halo 1.3.0 trained rank-8 LoRA on 768 distinct prompts for 288 steps, seed 73. No evaluation
-  prompt or signed offset triple appeared in training. Including one-day examples improved development
-  selection from 93/96 to 96/96. On the 1,536 test prompts the base and adapter made 408 and 1,535
-  correct eligibility decisions. Ignoring publication yielded 336/384 correct selections. Ignoring
-  effective dates yielded 120/384. The adapter missed the closing day in group 19015. The original
-  384/384 pilot used only 18 distinct training prompts and repeated all 13 test prompt forms. Its
-  results remain separate.
-limitations: Dates, day differences and ranking are deterministic inputs or calculations. A calendar
-  rule alone solves every case. These are synthetic four-notice histories with unique publication
-  dates. The measurement covers eligibility and document selection, with no parsing of unstructured
-  legal texts.
+notes: Halo 1.3.0 trained rank-16 LoRA for 480 steps with batch size two. Role identification rose
+  from 406/771 to 767/771 and on-time abstentions from 124/144 to 144/144. Reworded notices gave
+  141/216 and 192/216 correct selections. Another three seeds gave 156/216 and 214/216. A lexical
+  baseline tied the adapter on the two-date swap control.
+limitations: Synthetic English notices have marked ISO dates and at most one publication per notice.
+  We supply the selection rule. Simultaneous conflicting releases, revocation and time zones are
+  outside this benchmark. The earlier 1.5B study used a different model and day offsets.
 extra:
-  model: "nvidia/OpenReasoning-Nemotron-1.5B"
-  hardware_job: "6b1d002e83f78225c4a07b78"
-  training_job: "6b1cff2283f78225c4a07601"
-  training_generation_seed: "23"
-  original_pilot: "https://github.com/sdivyanshu90/halo/tree/b6218a8924f23b6737bd31f71bb55a05f722e960/projects/rewind/evidence"
-  public_run_record: "https://github.com/sdivyanshu90/halo/blob/rewind-ft-nemotron/projects/rewind/evidence/v2/run.json"
+  model: "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
+  model_revision: "a9904d24bcc1d289a1950fa9d2b978c47cf903b9"
+  training_job: "6b1d3914cc12545d65655b13"
+  hardware_job: "6b1d3ad483f78225c4a12064"
+  earlier_pilot: "https://github.com/sdivyanshu90/halo/blob/ca7f8225238f4ecb1d24c1f6c2894916dc09b8fe/projects/rewind/evidence/v2/run.json"
+  replay_job: "6b1d442283f78225c4a1349a"
+  dataset_revision: "e07440f7361d880bca99fcf3bc96354c54601f07"
+  public_run_record: "https://github.com/sdivyanshu90/halo/blob/rewind-ft-nemotron/projects/rewind/evidence/lightning/run.json"

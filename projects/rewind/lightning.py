@@ -13,7 +13,7 @@ from pathlib import Path
 
 import torch
 import yaml
-from bulletins import SEEDS, histories, replay, split
+from bulletins import SEEDS, SWAP_SEEDS, histories, replay, split, swaps
 from datasets import Dataset, DatasetDict
 from huggingface_hub import snapshot_download
 
@@ -87,12 +87,14 @@ def scored(trainer, gold, base_arm):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--split", choices=["dev", "test", "challenge"], default="dev")
+    parser.add_argument("--split", choices=["dev", "test", "challenge", "swaps"], default="dev")
+    parser.add_argument("--fresh-seeds", type=int, nargs="+")
     parser.add_argument("--steps", type=int, default=960)
     parser.add_argument("--train-worlds", type=int, default=128)
     parser.add_argument("--worlds", type=int, default=12)
     parser.add_argument("--adapter")
     parser.add_argument("--revision")
+    parser.add_argument("--retention", action="store_true", help="Run a separate general skill check on both arms")
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -101,7 +103,14 @@ def main():
     os.chdir(ws)
     sys.path.insert(0, str(ws))
     training = split("train", 73, args.train_worlds)
-    held = [s for seed in SEEDS[args.split] for s in histories(args.split, seed, args.worlds)]
+    seeds = args.fresh_seeds or (SWAP_SEEDS if args.split == "swaps" else SEEDS[args.split])
+    fixed = set(SWAP_SEEDS) | {s for values in SEEDS.values() for s in values}
+    if args.fresh_seeds and (not args.adapter or len(set(seeds)) != len(seeds) or set(seeds) & fixed):
+        parser.error("use a saved adapter and seeds distinct from the published splits")
+    if args.split == "swaps":
+        held = [s for seed in seeds for s in swaps(seed, args.worlds)]
+    else:
+        held = [s for seed in seeds for s in histories(args.split, seed, args.worlds)]
     rows = [r for s in held for doc in s["notices"] for r in doc["spans"]]
     gold = {row["id"]: row for row in rows}
     if len({r["id"] for r in training + rows}) != len(training + rows):
@@ -187,6 +196,8 @@ def main():
             "base": base,
             "adapter": chosen,
         }
+        if args.fresh_seeds:
+            record["fresh_seeds"] = args.fresh_seeds
         for arm in ("base", "adapter"):
             scores = {r["id"]: r["scores"] for r in record[arm]}
             decisions = [replay(h, scores) for h in held]
@@ -198,6 +209,10 @@ def main():
             record[f"{arm}_decisions"] = decisions
             logging.info("SCORES %s %d/%d", arm, count, len(held) * 6)
         (out / "result.json").write_text(json.dumps(record, indent=2))
+        if args.retention:
+            import retention  # noqa: PLC0415 - optional offline control
+
+            retention.run(self.model, self.processing_class, out / "retention.json")
         if args.adapter:
             raise SystemExit(0)
         return result

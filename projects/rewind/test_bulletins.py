@@ -3,10 +3,28 @@
 import itertools
 import unittest
 
-from bulletins import FIELDS, SEEDS, assign, histories, replay
+from bulletins import FIELDS, SEEDS, SWAP_SEEDS, assign, histories, replay, swaps
 
 
 class CorrectionTests(unittest.TestCase):
+    def test_swaps(self):
+        seen = set()
+        for seed in SWAP_SEEDS:
+            for a, b in itertools.batched(swaps(seed, 12), 2):
+                dates = []
+                winners = []
+                for story in (a, b):
+                    rows = story["notices"][0]["spans"]
+                    dates.append([r["date"] for r in rows])
+                    scores = {r["id"]: [int(k == r["answer"]) for k in FIELDS] for r in rows}
+                    self.assertFalse(seen.intersection(scores))
+                    seen.update(scores)
+                    preds = replay(story, scores)
+                    self.assertEqual(preds, [q["winner"] for q in story["queries"]])
+                    winners.append(preds)
+                self.assertEqual(dates[0], dates[1])
+                self.assertEqual([a != b for a, b in zip(*winners, strict=True)], [True] * 3 + [False] * 3)
+
     def test_role_assignment(self):
         seen = set()
         for part, seeds in SEEDS.items():

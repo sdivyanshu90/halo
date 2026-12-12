@@ -6,6 +6,7 @@ import random
 from datetime import date, timedelta
 
 SEEDS = {"train": [73], "dev": [431, 557, 691], "test": [17333, 27947, 33493], "challenge": [44087, 55411, 66089]}
+SWAP_SEEDS = [71837, 76993, 82549]
 YEARS = {"train": 2001, "dev": 2013, "test": 2019, "challenge": 2026}
 SOURCES = {
     "train": ("Garnet", "Wren", "Vine", "Mica", "Bay"),
@@ -66,6 +67,10 @@ def decorate(part, seed, group, number, rng, stamps):
             text = rng.choice(WORDS[part][FIELDS.index(role)]).format(t.isoformat())
             elements.append((role, text, t.isoformat()))
     rng.shuffle(elements)
+    return notice(source, seed, group, number, elements, stamps)
+
+
+def notice(source, seed, group, number, elements, stamps):
     text = f"{source} rate notice. " + ". ".join(line for _, line, _ in elements) + "."
     cases = []
     for index, (role, _, value) in enumerate(elements):
@@ -90,6 +95,51 @@ def decorate(part, seed, group, number, rng, stamps):
             }
         )
     return {"text": text, "spans": cases, "events": [s.isoformat() if s else None for s in stamps[:3]]}
+
+
+def swaps(seed, worlds):
+    """Preserve the exact dates and their order while exchanging the event descriptions."""
+    for pair in range(worlds):
+        rng = random.Random(f"swap/{seed}/{pair}")
+        day = date(2033, 2, 1) + timedelta(days=rng.randint(0, 1400))
+        first = day - timedelta(days=rng.randint(8, 24))
+        last = day + timedelta(days=rng.randint(9, 25))
+        early = day - timedelta(days=rng.randint(2, 7))
+        late = day + timedelta(days=rng.randint(2, 8))
+        source = rng.choice(("Slate", "Stone", "Bark"))
+        phrases = {
+            "A": rng.choice(
+                ("Released publicly on {}", "The public release took place on {}", "Issued publicly on {}")
+            ),
+            "B": rng.choice(("Pricing starts on {}", "Effective date: {}")),
+            "C": rng.choice(("The price runs through {}", "Final date of coverage: {}")),
+            "D": rng.choice(
+                ("An internal check occurred on {}", "Internal audit on {}", "The office review was on {}")
+            ),
+        }
+        order = rng.sample([first, last, early, late], 4)
+        reverse = bool(rng.getrandbits(1))
+        for side in range(2):
+            group = 2 * pair + side
+            published, audit = (late, early) if reverse ^ bool(side) else (early, late)
+            stamps = [published, first, last, audit]
+            roles = dict(zip(stamps, FIELDS, strict=True))
+            text = [(roles[d], phrases[roles[d]].format(d.isoformat()), d.isoformat()) for d in order]
+            doc = notice(source, seed, group, 0, text, stamps)
+            queries = []
+            for service, cutoff in (
+                (day, early),
+                (first, day),
+                (last, late - timedelta(days=1)),
+                (day, late),
+                (last + timedelta(days=1), late),
+                (day, early - timedelta(days=1)),
+            ):
+                visible = cutoff >= published and first <= service <= last
+                queries.append(
+                    {"service": service.isoformat(), "known": cutoff.isoformat(), "winner": 0 if visible else None}
+                )
+            yield {"seed": seed, "group": group, "notices": [doc], "queries": queries}
 
 
 def histories(part, seed, worlds):
