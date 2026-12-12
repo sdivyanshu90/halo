@@ -289,7 +289,7 @@ def tokenize_dataset(
     tokenized = coordinated_map(
         dataset,
         processor,
-        **({"batched": True, "batch_size": 32, "inherit_readonly": True} if batched else {}),
+        **({"batched": True, "batch_size": 1024, "inherit_readonly": True} if batched else {}),
         desc=f"tokenizing {split_name}",
         num_proc=resolve_map_num_proc(config.num_proc),
         # Every source column goes, as at runtime: a source `labels` column would otherwise be baked as targets.
