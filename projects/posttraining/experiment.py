@@ -66,7 +66,7 @@ def as_dataset(rows, placeholder=None):
     return Dataset.from_list(data)
 
 
-def scored(trainer, family, gold, base_arm):
+def scored(trainer, family, gold, base_arm, choices):
     processor = trainer.processing_class
     tokenizer = getattr(processor, "tokenizer", processor)
     ds = trainer.eval_dataset
@@ -76,10 +76,10 @@ def scored(trainer, family, gold, base_arm):
     model.eval()
     letter_ids = {}
     for prefix in ("", " ", "\n"):
-        ids = [tokenizer.encode(prefix + letter, add_special_tokens=False)[-1] for letter in CHOICES[family]]
+        ids = [tokenizer.encode(prefix + letter, add_special_tokens=False)[-1] for letter in choices]
         if len(set(ids)) == len(ids):
             for ix, id_ in enumerate(ids):
-                letter_ids.setdefault(id_, (CHOICES[family][ix], ids))
+                letter_ids.setdefault(id_, (choices[ix], ids))
     outputs = []
     # Logits preceding the answer are causally independent of the answer and later tokens.
     cm = model.disable_adapter() if base_arm else contextlib.nullcontext()
@@ -94,7 +94,7 @@ def scored(trainer, family, gold, base_arm):
             labels = x.pop("labels")[0].tolist()
             pos = next(j for j in range(len(ids) - 1, 0, -1) if labels[j] != -100 and ids[j] in letter_ids)
             letter, allowed = letter_ids[ids[pos]]
-            assert letter == CHOICES[family][0], (letter, full[-120:])
+            assert letter == choices[0], (letter, full[-120:])
             if family == "muse" and not any("pixel" in k for k in x):
                 raise ValueError("missing visual input")
             for key in ("num_items_in_batch", "loss_weights"):
@@ -108,7 +108,7 @@ def scored(trainer, family, gold, base_arm):
                     "seed": gold[ident]["seed"],
                     "group": gold[ident]["group"],
                     "expected": gold[ident]["answer"],
-                    "predicted": CHOICES[family][int(logits.argmax())],
+                    "predicted": choices[int(logits.argmax())],
                 }
             )
     if len({r["id"] for r in outputs}) != len(gold):
@@ -122,13 +122,24 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--steps", type=int, default=72)
     parser.add_argument("--worlds", type=int, default=16)
-    parser.add_argument("--suite", choices=["original", "v2"], default="original")
-    parser.add_argument("--split", choices=["test", "dev"], default="test")
+    parser.add_argument("--suite", choices=["original", "v2", "slots"], default="original")
+    parser.add_argument("--split", choices=["test", "dev", "challenge", "disjoint"], default="test")
     parser.add_argument("--train-worlds", type=int, default=96)
     parser.add_argument("--adapter", help="Evaluate a saved adapter instead of training")
     parser.add_argument("--adapter-revision")
+    parser.add_argument("--fresh-seeds", type=int, nargs="+")
+    parser.add_argument(
+        "--mixed-order", action="store_true", help="Expose Inkling to three formula orders in training"
+    )
     parser.add_argument("--vision-control", choices=["normal", "swapped", "blank"], default="normal")
+    parser.add_argument("--retention", action="store_true", help="Run a separate general skill check on both arms")
     args = parser.parse_args()
+    if args.split == "disjoint" and (args.suite != "slots" or not args.adapter or not args.mixed_order):
+        parser.error("use the frozen mixed-order adapter for the disjoint comparison")
+    if args.mixed_order and args.suite != "slots":
+        parser.error("--mixed-order requires --suite slots")
+    if args.fresh_seeds and (not args.adapter or args.suite != "slots"):
+        parser.error("fresh seeds require a frozen patch adapter")
     family = args.family
     out = args.out.resolve()
     out.mkdir(exist_ok=True, parents=True)
@@ -143,13 +154,29 @@ def main():
     model, rev, recipe = FAMILIES[family]
     if min(args.worlds, args.train_worlds, args.steps) < 1:
         parser.error("Positive group and step counts are required")
-    if args.suite == "v2":
+    choices = CHOICES[family]
+    if args.suite in ("v2", "slots"):
         module = {"muse": "routes", "gpt": "invoices", "inkling": "transfer"}[family]
+        if args.suite == "slots":
+            if family != "inkling":
+                parser.error("slots requires Inkling")
+            module = "slots"
         if not Path(__file__).with_name(module + ".py").exists():
             parser.error("Use the public branch for the selected model family")
         benchmark = importlib.import_module(module)
-        train = benchmark.split("train", 73, args.train_worlds)
-        test = [r for seed in benchmark.SEEDS[args.split] for r in benchmark.split(args.split, seed, args.worlds)]
+        choices = getattr(benchmark, "DIGITS", choices)
+        train = benchmark.split("train", 73, args.train_worlds, **({"mixed": True} if args.mixed_order else {}))
+        seeds = args.fresh_seeds or (
+            benchmark.STRICT_SEEDS if args.split == "disjoint" else benchmark.SEEDS[args.split]
+        )
+        if args.fresh_seeds:
+            fixed = {73, *benchmark.STRICT_SEEDS} | {s for values in benchmark.SEEDS.values() for s in values}
+            if fixed & set(seeds) or len(seeds) != len(set(seeds)):
+                parser.error("use different seeds from all published splits")
+        if args.split == "disjoint":
+            test = benchmark.disjoint(train, args.worlds, seeds)
+        else:
+            test = [r for seed in seeds for r in benchmark.split(args.split, seed, args.worlds)]
 
         def key(row):
             return (
@@ -180,11 +207,9 @@ def main():
     assert len(gold) == len(test) and not gold.keys() & {r["id"] for r in train}
     persist(train, out / "train.jsonl")
     persist(test, out / f"{args.split}.jsonl")
-    DatasetDict({"train": as_dataset(train), "test": as_dataset(test, CHOICES[family][0])}).save_to_disk(
-        str(local / "data")
-    )
+    DatasetDict({"train": as_dataset(train), "test": as_dataset(test, choices[0])}).save_to_disk(str(local / "data"))
     model_path = snapshot_download(
-        model, revision=rev, token=False, ignore_patterns=["original/*", "*.bin", "*.gguf", "*.onnx"]
+        model, revision=rev, token=False, max_workers=2, ignore_patterns=["original/*", "*.bin", "*.gguf", "*.onnx"]
     )
     cfg = yaml.safe_load((ws / "examples/sft" / recipe).read_text())
     cfg.update(
@@ -215,6 +240,8 @@ def main():
     )
     if family == "inkling" and args.suite == "v2":
         cfg.update(learning_rate=0.0002, per_device_train_batch_size=2, warmup_steps=12)
+    if family == "inkling" and args.suite == "slots":
+        cfg.update(learning_rate=0.00018, per_device_train_batch_size=2, warmup_steps=24, lora_r=16, lora_alpha=32)
     if family == "gpt":
         if args.suite == "v2":
             cfg.update(learning_rate=0.00012, warmup_steps=30, per_device_train_batch_size=4, lora_r=16, lora_alpha=32)
@@ -241,7 +268,7 @@ def main():
     original = DistributedSFTTrainer.train
 
     def measure_and_train(self, *a, **kw):
-        base = scored(self, family, gold, True)
+        base = scored(self, family, gold, True, choices)
         (out / "base.json").write_text(json.dumps(base))
         if args.adapter:
             from peft import get_peft_model_state_dict, set_peft_model_state_dict  # noqa: PLC0415
@@ -268,7 +295,7 @@ def main():
         else:
             self.model.train()
             result = original(self, *a, **kw)
-        chosen = scored(self, family, gold, False)
+        chosen = scored(self, family, gold, False, choices)
         record = {
             "suite": args.suite,
             "split": args.split,
@@ -284,7 +311,20 @@ def main():
                 ["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"], text=True
             ).strip(),
         }
+        if args.suite == "slots":
+            for arm in ("base", "adapter"):
+                audit = benchmark.apply(test, record[arm])
+                (out / f"{arm}-patches.json").write_text(json.dumps(audit, indent=2))
+                logging.info("PATCH %s %s", arm, audit["counts"])
+        if args.fresh_seeds:
+            record["fresh_seeds"] = args.fresh_seeds
+        if args.mixed_order:
+            record["mixed_order"] = True
         (out / "result.json").write_text(json.dumps(record, indent=2))
+        if args.retention:
+            import retention  # noqa: PLC0415 - optional offline control
+
+            retention.run(self.model, self.processing_class, out / "retention.json")
         logging.info(
             "SCORES base=%d adapter=%d total=%d",
             sum(r["expected"] == r["predicted"] for r in base),
