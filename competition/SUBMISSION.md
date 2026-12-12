@@ -14,6 +14,8 @@ python scripts/benchmarks/reference/compare.py measure gpt-oss-20b-data-processi
 
 This branch uses the same implementation as the [ArrowFlow Hugging Face entry](https://github.com/sdivyanshu90/halo/tree/arrowflow-opt-hf). We measured the family tokenizer on its own reference row. Third-party components include White Circle Halo, Hugging Face Datasets, Transformers and Tokenizers, Apache Arrow, FineWeb-Edu and the partner tokenizer.
 
+The [raw text tests](../tests/cpu/data/test_raw_text_batches.py) check token IDs and end markers. They also change a token while keeping the token count fixed and verify that the ordered digest changes.
+
 ## Platforms used
 
 Modal provided one H100 host, 16 requested CPU cores and 64 GiB memory. Each comparison used one discarded warm-up and three measured launches per side. The workload runs on the CPUs. [Public writeup](https://huggingface.co/spaces/sdivyanshu90/arrowflow-gpt-oss-halo).
