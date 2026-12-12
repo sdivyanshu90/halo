@@ -24,6 +24,10 @@ White Circle Halo, Qwen, Transformers and PEFT supplied the training stack. Code
 
 [Run record](../artifacts/anonymous-replay/run.json)
 
+## Development comparison
+
+Compare a fixed-budget change probe on disjoint business rules. The measurements above describe the published starting point.
+
 ## Acknowledgment
 
 Rules read and accepted by @sdivyanshu90, 2026-12-05.
