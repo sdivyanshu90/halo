@@ -2,37 +2,42 @@ schema: 1
 track: ft-inkling
 partner_tracks: []
 title: LoopTutor
-description: Choose the minimal set of changed values after editing the source of
-  a capped dependency graph.
-base_commit: f46dfdbb0bd1217101ed308fd449485d0602d01e
+description: LoopTutor selects the minimal change to a capped computation. Matched questions keep
+  the edit fixed and change the cap so the same update can stop at its source or propagate through
+  two dependent fields.
+base_commit: "f46dfdbb0bd1217101ed308fd449485d0602d01e"
 run:
-  command: python projects/posttraining/experiment.py inkling --out "$(mktemp -d)"
-    --steps 80 --adapter sdivyanshu90/looptutor-inkling-adapter --adapter-revision
-    7d98ed31b2198b8884669efde83a792360e574d5
-  config: projects/posttraining/evidence/inkling/recipe.yaml
+  command: python -c 'from huggingface_hub import snapshot_download as d; import subprocess,sys,tempfile;
+    p=d("sdivyanshu90/looptutor-inkling-cases",repo_type="dataset",revision="0859fae891ed50fea2830336a96cfb0e0717aba4",allow_patterns=["runner/**"],local_dir=tempfile.mkdtemp(),token=False)+"/runner";
+    subprocess.run([sys.executable,p+"/projects/posttraining/experiment.py",*sys.argv[1:]],check=True)'
+    inkling --suite v2 --split test --steps 270 --train-worlds 120 --worlds 32 --out "$(mktemp -d)"
+    --adapter sdivyanshu90/looptutor-inkling-adapter --adapter-revision 290992b0cd2aba5a4ee1847cf1f8c556b218f604
+  config: projects/posttraining/evidence/inkling/v2/recipe.yaml
   gpus: 1
   hardware: H200
-  minutes: 8
+  minutes: 4
 result:
-  metric: Exact held-out answer accuracy
+  metric: Exact minimal patch selection
   unit: percent
-  baseline: 44.7917
-  value: 95.8333
+  baseline: 27.77777777777778
+  value: 95.48611111111111
   repeats: 3
-  seed: 317
-  conditions: Three disjoint generated cohorts, seeds 317, 619, 911; 16 paired groups
-    per cohort. Same frozen label scoring for base and adapter, and a separate adapter
-    reload.
+  seed: 73
+  conditions: One H200 scored both arms over three generated cohorts beginning with seeds 4217,
+    5231 and 6277. There are 96 graphs with three related questions each. Both arms score four letter
+    logits before the same placeholder. The base selected 80/288 patches, the earlier adapter 218/288
+    and the revised adapter 275/288. All three questions were correct for 0, 33 and 83 of 96 groups
+    respectively.
   points:
-  - label: Cohort 317
-    baseline: 56.25
-    value: 93.75
-  - label: Cohort 619
-    baseline: 40.625
-    value: 100.0
-  - label: Cohort 911
-    baseline: 37.5
-    value: 93.75
+  - label: Cohort 4217
+    baseline: 30.208333333333332
+    value: 95.83333333333333
+  - label: Cohort 5231
+    baseline: 27.083333333333332
+    value: 92.70833333333333
+  - label: Cohort 6277
+    baseline: 26.041666666666668
+    value: 97.91666666666667
 optimization:
   category: ''
   dataset: ''
@@ -40,23 +45,23 @@ optimization:
   dataset_reason: ''
   post: ''
 finetune:
-  checkpoint: https://huggingface.co/sdivyanshu90/looptutor-inkling-adapter/tree/7d98ed31b2198b8884669efde83a792360e574d5
-  recipe: projects/posttraining/evidence/inkling/recipe.yaml
-  command: python projects/posttraining/experiment.py inkling --out "$(mktemp -d)"
-    --steps 80
+  checkpoint: https://huggingface.co/sdivyanshu90/looptutor-inkling-adapter/tree/290992b0cd2aba5a4ee1847cf1f8c556b218f604
+  recipe: projects/posttraining/evidence/inkling/v2/recipe.yaml
+  command: python projects/posttraining/experiment.py inkling --suite v2 --split dev --steps 270
+    --train-worlds 120 --worlds 24 --out "$(mktemp -d)"
   dataset: https://huggingface.co/datasets/sdivyanshu90/looptutor-inkling-cases
-  dataset_code: projects/posttraining/tasks.py
+  dataset_code: projects/posttraining/transfer.py
   generated_with: []
-  eval_command: python projects/posttraining/experiment.py inkling --out "$(mktemp
-    -d)" --steps 80 --adapter sdivyanshu90/looptutor-inkling-adapter --adapter-revision
-    7d98ed31b2198b8884669efde83a792360e574d5
-  eval_data: https://huggingface.co/datasets/sdivyanshu90/looptutor-inkling-cases/blob/b3bf0bf3fced5efd979095976e48e20f1da3c721/test.jsonl
-  post: ''
+  eval_command: python projects/posttraining/experiment.py inkling --suite v2 --split test --steps
+    270 --train-worlds 120 --worlds 32 --out "$(mktemp -d)" --adapter sdivyanshu90/looptutor-inkling-adapter
+    --adapter-revision 290992b0cd2aba5a4ee1847cf1f8c556b218f604
+  eval_data: https://huggingface.co/datasets/sdivyanshu90/looptutor-inkling-cases/blob/0859fae891ed50fea2830336a96cfb0e0717aba4/test.jsonl
+  post: https://x.com/divsha22/status/2130864044961833332
 partner:
   used: ''
   url: ''
   video: ''
-final_review: false
+final_review: true
 trajectories: []
 builds_on:
 - White Circle Halo 1.3.1
@@ -64,13 +69,24 @@ builds_on:
 - Hugging Face Transformers and PEFT
 writeup: https://huggingface.co/spaces/sdivyanshu90/looptutor-inkling-halo
 artifacts:
-- projects/posttraining/evidence/inkling
+- projects/posttraining/evidence/inkling/v2
 agents:
 - name: Codex
   model: GPT-6
-notes: Both predictions correct on 9/48 base and 44/48 adapter histories.
-limitations: This is four-way selection on synthetic three-node graphs. It does not
-  measure free-form patch generation or larger dependency graphs.
+notes: Halo 1.3.1 trained rank-8 attention LoRA with seed 73 for 270 steps on 360 examples. Base,
+  original and revised scores were 14, 96 and 96 of 96 controls, 17, 82 and 92 of 96 saturated edits,
+  and 49, 40 and 87 of 96 propagated edits. The original pilot scored 43/96 and 92/96. With new
+  fields, decreases and fixed option types on development data, the earlier adapter scored 170/216
+  and the new one 203/216. Source values range from 6 to 35 in training and 36 to 75 in the reserved
+  test.
+limitations: All tasks use one capped product followed by an addition. Choices are explicit. The
+  result covers four-way selection on synthetic graphs. A deterministic evaluator can solve every
+  case. Free-form patches and larger graphs remain untested.
 extra:
   model: "thinkingmachines/Inkling-2-Mini"
-  hardware_job: "https://huggingface.co/jobs/sdivyanshu90/6b1a0fa927757469b9713d2a"
+  hardware_job: "6b1d0489cc12545d6564d52b"
+  training_job: "6b1d0264cc12545d6564ceee"
+  dataset_revision: "0859fae891ed50fea2830336a96cfb0e0717aba4"
+  original_checkpoint: "https://huggingface.co/sdivyanshu90/looptutor-inkling-adapter/tree/7d98ed31b2198b8884669efde83a792360e574d5"
+  original_pilot: "https://github.com/sdivyanshu90/halo/tree/3b7d45cc3899afcbbed9b4cb057aef3d1fe2805a/projects/posttraining/evidence/inkling"
+  public_run_record: "https://github.com/sdivyanshu90/halo/blob/looptutor-inkling/projects/posttraining/evidence/inkling/v2/run.json"
