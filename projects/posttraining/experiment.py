@@ -100,6 +100,8 @@ def scored(trainer, family, gold, base_arm, choices, project, *, confidence=Fals
             for key in ("num_items_in_batch", "loss_weights"):
                 x.pop(key, None)
             logits = model(**x, use_cache=False).logits[0, pos - 1, allowed]
+            if isinstance(gold[ident].get("field"), int) and gold[ident]["field"] == 1:
+                logits = logits[:2]
             if not torch.isfinite(logits).all():
                 raise ValueError("nonfinite label scores")
             outputs.append(
@@ -133,9 +135,13 @@ def main():
     parser.add_argument("--steps", type=int, default=72)
     parser.add_argument("--worlds", type=int, default=16)
     parser.add_argument(
-        "--suite", choices=["original", "v2", "polarity", "contrast", "probes", "routing"], default="original"
+        "--suite",
+        choices=["original", "v2", "polarity", "contrast", "probes", "routing", "binding"],
+        default="original",
     )
-    parser.add_argument("--split", choices=["test", "dev", "challenge"], default="test")
+    parser.add_argument("--split", choices=["test", "dev", "challenge", "field", "audit"], default="test")
+    parser.add_argument("--fresh-seeds", type=int, nargs="+")
+    parser.add_argument("--few-shot", action="store_true")
     parser.add_argument("--train-worlds", type=int, default=96)
     parser.add_argument("--learning-rate", type=float, help="Override the SFT rate in development trials")
     parser.add_argument("--adapter", help="Evaluate a saved adapter instead of training")
@@ -146,8 +152,15 @@ def main():
     )
     audit.add_argument("--action-clauses", choices=["raw", "factored"], help="Audit explicit invoice actions")
     parser.add_argument("--vision-control", choices=["normal", "swapped", "blank"], default="normal")
+    parser.add_argument("--retention", action="store_true", help="Run a separate general skill check on both arms")
     args = parser.parse_args()
     family = args.family
+    if args.fresh_seeds and args.split == "audit":
+        parser.error("select one generator among test, challenge and field when requesting new seeds")
+    if (args.fresh_seeds or args.few_shot or args.split in ("field", "audit")) and not (
+        args.suite == "routing" and args.adapter
+    ):
+        parser.error("new seeds, the field split and demonstrations require a frozen routing adapter")
     if (args.fresh_clauses or args.action_clauses) and not (
         family == "gpt" and args.suite == "v2" and args.split == "test" and args.adapter
     ):
@@ -169,8 +182,8 @@ def main():
     project = None
     if args.suite != "original":
         module = {"muse": "routes", "gpt": "invoices", "inkling": "transfer"}[family]
-        if args.suite in ("polarity", "contrast", "probes", "routing"):
-            if family != "gpt" or (args.split == "challenge" and args.suite != "routing"):
+        if args.suite in ("polarity", "contrast", "probes", "routing", "binding"):
+            if family != "gpt" or (args.split == "challenge" and args.suite not in ("routing", "binding")):
                 parser.error("The polarity protocol supports GPT dev or test")
             module = args.suite
         if not Path(__file__).with_name(module + ".py").exists():
@@ -186,7 +199,12 @@ def main():
             evaluation = importlib.import_module("polarity")
         elif args.action_clauses:
             evaluation = importlib.import_module("actions")
-        test = [r for seed in evaluation.SEEDS[args.split] for r in evaluation.split(args.split, seed, args.worlds)]
+        seeds = args.fresh_seeds or evaluation.SEEDS[args.split]
+        if args.fresh_seeds:
+            fixed = {s for values in evaluation.SEEDS.values() for s in values}
+            if set(seeds) & fixed or len(set(seeds)) != len(seeds):
+                parser.error("provide new seeds that differ from one another and from the published seeds")
+        test = [r for seed in seeds for r in evaluation.split(args.split, seed, args.worlds)]
 
         def key(row):
             return (
@@ -213,14 +231,16 @@ def main():
                 case["images"] = case["images"][::-1]
             else:
                 case["images"] = [PillowImage.new("RGB", img.size, "white") for img in case["images"]]
-    decompose = args.suite in ("probes", "routing") or args.action_clauses == "factored"
+    decompose = args.suite in ("probes", "routing", "binding") or args.action_clauses == "factored"
     if decompose:
         persist(test, out / "invoices.jsonl")
         invoices = test
-        if args.suite in ("probes", "routing"):
+        if args.suite in ("probes", "routing", "binding"):
             train = benchmark.questions(train)
             choices = "YN" if args.suite == "probes" else "ABCD"
         test = evaluation.questions(test)
+        if args.few_shot:
+            test = list(evaluation.few_shot(train, test))
         project = None
     gold = {r["id"]: r for r in test}
     assert len(gold) == len(test) and not gold.keys() & {r["id"] for r in train}
@@ -228,7 +248,7 @@ def main():
     persist(test, out / f"{args.split}.jsonl")
     DatasetDict({"train": as_dataset(train), "test": as_dataset(test, choices[0])}).save_to_disk(str(local / "data"))
     model_path = snapshot_download(
-        model, revision=rev, token=False, ignore_patterns=["original/*", "*.bin", "*.gguf", "*.onnx"]
+        model, revision=rev, token=False, max_workers=2, ignore_patterns=["original/*", "*.bin", "*.gguf", "*.onnx"]
     )
     cfg = yaml.safe_load((ws / "examples/sft" / recipe).read_text())
     cfg.update(
@@ -244,7 +264,7 @@ def main():
         packing=False,
         per_device_train_batch_size=1 if family == "muse" else 2,
         gradient_accumulation_steps=1,
-        max_length=2048 if family == "muse" else 512,
+        max_length=2048 if family == "muse" else (1024 if args.few_shot else 512),
         gradient_checkpointing=False,
         seed=73,
         dataset_num_proc=1,
@@ -266,9 +286,13 @@ def main():
             lora_target_modules=["q_proj", "v_proj"],
             attn_implementation="eager",
         )
-        if args.suite == "routing":
+        if args.suite in ("routing", "binding"):
             cfg.update(
-                lora_r=32, lora_alpha=64, warmup_steps=80, lora_target_modules=["q_proj", "k_proj", "v_proj", "o_proj"]
+                reset_sinks=False,
+                lora_r=32,
+                lora_alpha=64,
+                warmup_steps=40,
+                lora_target_modules=["q_proj", "k_proj", "v_proj", "o_proj"],
             )
     if family == "muse":
         if args.suite == "v2":
@@ -291,7 +315,13 @@ def main():
     original = DistributedSFTTrainer.train
 
     def measure_and_train(self, *a, **kw):
-        base = scored(self, family, gold, True, choices, project, confidence=args.fresh_clauses)
+        if args.suite in ("binding", "routing"):
+            from halo.models.attention.gpt_oss_sinks import has_live_attention_sinks  # noqa: PLC0415
+
+            if not has_live_attention_sinks(self.model):
+                raise ValueError("the comparison requires pretrained attention sinks in both arms")
+        confidence = args.fresh_clauses or args.suite == "routing"
+        base = scored(self, family, gold, True, choices, project, confidence=confidence)
         (out / "base.json").write_text(json.dumps(base))
         if args.adapter:
             from peft import get_peft_model_state_dict, set_peft_model_state_dict  # noqa: PLC0415
@@ -318,7 +348,7 @@ def main():
         else:
             self.model.train()
             result = original(self, *a, **kw)
-        chosen = scored(self, family, gold, False, choices, project, confidence=args.fresh_clauses)
+        chosen = scored(self, family, gold, False, choices, project, confidence=confidence)
         record = {
             "suite": args.suite,
             "split": args.split,
@@ -334,6 +364,10 @@ def main():
                 ["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"], text=True
             ).strip(),
         }
+        if args.fresh_seeds:
+            record["fresh_seeds"] = args.fresh_seeds
+        if args.few_shot:
+            record["demonstrations_per_field"] = 4
         if args.fresh_clauses:
             record["split"] = "fresh"
             record["review_below_probability"] = 0.95
@@ -344,6 +378,10 @@ def main():
             base = record["base"] = evaluation.decode(invoices, base)
             chosen = record["adapter"] = evaluation.decode(invoices, chosen)
         (out / "result.json").write_text(json.dumps(record, indent=2))
+        if args.retention:
+            import retention  # noqa: PLC0415 - optional offline control
+
+            retention.run(self.model, self.processing_class, out / "retention.json")
         logging.info(
             "SCORES base=%d adapter=%d total=%d",
             sum(r["expected"] == r["predicted"] for r in base),

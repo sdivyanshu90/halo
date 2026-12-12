@@ -81,6 +81,37 @@ ASK = {
 }
 MENU = " A means approve, B means reject, C means request evidence, D means escalate for review."
 PAIRS = list(itertools.combinations("ABCD", 2))
+SEEDS["field"] = [276007, 280031, 290021]
+PARTS = ("test", "challenge", "field")
+SEEDS["audit"] = [s for part in PARTS for s in SEEDS[part]]
+RANGES["field"] = (1000, 3000)
+SUBJECTS["field"] = ("amount saved on the invoice", "drop in what we owe", "supplier's reduction")
+FIELD_CONDITIONS = {
+    "A": ("no greater than", "equal to or below"),
+    "B": ("strictly less than", "lower than"),
+    "C": ("equal to or above", "no smaller than"),
+    "D": ("strictly more than", "larger than"),
+}
+FIELD_ACTIONS = {
+    "A": ("approve this bill", "clear the invoice for payment"),
+    "B": ("reject the bill", "deny the supplier's claim"),
+    "C": ("ask the vendor for proof", "request a copy of the receipt"),
+    "D": ("forward this to a manager", "escalate for manual review"),
+}
+FORMS["field"] = (
+    "On the phone the vendor asked us to pay immediately. Ignore that request. "
+    "Our rule is to {yes} if {condition}. In any other case, {no}.",
+    "Accounts payable memo, entries over 30 days old are handled separately. This one is current. "
+    "We generally {no}. The exception is when {condition}. For that exception we {yes}.",
+    "We updated the handbook yesterday. If {condition}, please {yes}. "
+    "For everything outside that range, please {no}. The date of the update does not affect this test.",
+    "Reconciliation note. The clerk wanted to change the policy but we did not change it. "
+    "Unless {condition}, {no}. If the test holds, {yes}.",
+    "This concerns ordinary invoices. The service fee is already included in the total. "
+    "For any invoice where {condition}, {yes}. If that doesn't describe this invoice, {no}.",
+    "Ignore the previous limit of 600. The new test is whether {condition}. "
+    "If the answer is no, {no}. If the answer is yes, {yes}.",
+)
 
 
 def execute(n, price, threshold, rebate):
@@ -99,6 +130,11 @@ def identifier(text):
 
 def split(part, seed, worlds):
     """Each pair reverses the dispositions, preserving the test and all money amounts."""
+    if part == "audit":
+        matches = [p for p in PARTS if seed in SEEDS[p]]
+        if len(matches) != 1:
+            raise ValueError("use test, challenge or field for a new seed")
+        part = matches[0]
     rows = []
     for group in range(worlds):
         rng = random.Random(f"routing/{seed}/{group}")
@@ -114,6 +150,10 @@ def split(part, seed, worlds):
         word, other = rng.choice(ACTIONS[act]), rng.choice(ACTIONS[alt])
         if part == "challenge":
             compare, word, other = NOVEL[op], NEW_ACTIONS[act], NEW_ACTIONS[alt]
+        if part == "field":
+            compare = rng.choice(FIELD_CONDITIONS[op])
+            word, other = rng.choice(FIELD_ACTIONS[act]), rng.choice(FIELD_ACTIONS[alt])
+            threshold += 70
         form = rng.choice(FORMS[part])
         cond = f"the {subject} is {compare} {limit}"
         amounts = [limit - rng.randint(1, 8), limit, limit + rng.randint(1, 8)]
@@ -157,7 +197,12 @@ def split(part, seed, worlds):
 def prompts(clause):
     # Every query receives the entire clause. No rule parser supplies a match or a disposition.
     for field, question in ASK.items():
-        body = f"Invoice policy: {clause}\n{question}" + ("" if field == "comparison" else MENU) + "\nAnswer:"
+        if field == "comparison":
+            body = f"{question}\nInvoice policy: {clause}\nNumeric test:"
+        elif field == "match":
+            body = f"{MENU.strip()}\nInvoice policy: {clause}\nThe condition HOLDS. Apply the EXCEPTION:"
+        else:
+            body = f"{MENU.strip()}\nInvoice policy: {clause}\nThe condition FAILS. Apply the DEFAULT:"
         key = identifier(body)
         yield field, key, f"Case {key}. {body}"
 
@@ -202,3 +247,15 @@ def decode(examples, predictions):
             }
         )
     return results
+
+
+def few_shot(train, held):
+    """Four fixed demonstrations per field using only training clauses, one per letter."""
+    demos = {}
+    for question in train:
+        demos.setdefault((question["field"], question["answer"]), question["prompt"].split(". ", 1)[1])
+    for row in held:
+        field = row["field"]
+        prefix = "\n".join(f"{demos[field, k]} {k}" for k in "ABCD")
+        heading, question = row["prompt"].split(". ", 1)
+        yield {**row, "prompt": f"{heading}. Examples:\n{prefix}\nNew question:\n{question}"}

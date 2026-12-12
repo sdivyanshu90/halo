@@ -2,43 +2,61 @@ schema: 1
 track: ft-gpt-oss
 partner_tracks: []
 title: CounterProof
-description: CounterProof tests whether a price drop violates a written invoice bound. GPT-OSS selects
-  the comparison operator and a verifier applies it to measured amounts. Opposite actions on the
-  same condition expose a separate failure in rule interpretation.
+description: Can a policy reader distinguish who should be paid when a rebate makes a larger order
+  cheaper? GPT-OSS reads the comparison and the two possible actions from the complete rule. An
+  executor applies that rule to an invoice change.
 base_commit: "f46dfdbb0bd1217101ed308fd449485d0602d01e"
 run:
   command: python -c 'from huggingface_hub import snapshot_download as d; import subprocess,sys,tempfile;
-    p=d("sdivyanshu90/counterproof-gpt-oss-cases",repo_type="dataset",revision="6fd030bf9b05df93515e0c14100b4e50719da1d9",allow_patterns=["runner/**"],local_dir=tempfile.mkdtemp(),token=False)+"/runner";
+    p=d("sdivyanshu90/counterproof-gpt-oss-cases",repo_type="dataset",revision="345a672abab01476cb2ea0242069238db1df58d1",allow_patterns=["runner/**"],local_dir=tempfile.mkdtemp(),token=False)+"/runner";
     subprocess.run([sys.executable,p+"/projects/posttraining/experiment.py",*sys.argv[1:]],check=True)'
-    gpt --suite v2 --split test --steps 720 --train-worlds 144 --worlds 36 --out "$(mktemp -d)"
-    --adapter sdivyanshu90/counterproof-gpt-oss-adapter --adapter-revision dd6f924c8e9bd3e57dc483d9ab454acd7cfc3afc
-  config: projects/posttraining/evidence/gpt/v2/recipe.yaml
+    gpt --suite routing --steps 1080 --train-worlds 360 --worlds 24 --learning-rate 0.00005 --split
+    audit --out "$(mktemp -d)" --adapter sdivyanshu90/counterproof-gpt-oss-adapter --adapter-revision
+    64a0736a25f9813f8108c3ff729fdadc162613f0
+  config: projects/posttraining/evidence/gpt/routing/recipe.yaml
   gpus: 1
   hardware: H200
-  minutes: 2
+  minutes: 5
 result:
-  metric: Exact invoice violation decision
+  metric: Correct action on an executed invoice change
   unit: percent
-  baseline: 50.69444444444444
-  value: 93.98148148148148
-  repeats: 3
+  baseline: 28.626543209876544
+  value: 91.12654320987654
+  repeats: 9
   seed: 73
-  conditions: Three held-out cohorts use seeds 40111, 50311 and 60521. Each crosses two invoice
-    traces with two complementary rules in 36 groups. One H200 scored the same cases with the adapter
-    disabled and enabled. Four label logits at the same position select the permitted range. The
-    verifier uses the measured decrease and boundary. Decisions rose from 219/432 to 406/432. Operators
-    rose from 110/432 to 372/432. Both arms answered all four questions correctly in 1/108 and 84/108
-    groups respectively.
+  conditions: One H200, eager attention, pretrained attention sinks active, identical four-token
+    choices. Nine independent generation seeds across three regimes. Each of 216 groups reverses
+    a policy's two actions and tests the same three invoice changes below, at and above its supplied
+    limit. All 1296 decisions count, including wrong approvals. Correct decisions rose from 371
+    to 1181. All six decisions were correct in 1/216 and 177/216 groups.
   points:
-  - label: Cohort 40111
-    baseline: 53.47222222222222
-    value: 94.44444444444444
-  - label: Cohort 50311
-    baseline: 50.0
-    value: 92.36111111111111
-  - label: Cohort 60521
-    baseline: 48.611111111111114
-    value: 95.13888888888889
+  - label: Familiar terms 210241
+    baseline: 28.47222222222222
+    value: 100.0
+  - label: Familiar terms 215117
+    baseline: 27.77777777777778
+    value: 100.0
+  - label: Familiar terms 223069
+    baseline: 27.083333333333332
+    value: 100.0
+  - label: Unseen vocabulary 230011
+    baseline: 31.25
+    value: 82.63888888888889
+  - label: Unseen vocabulary 230053
+    baseline: 27.083333333333332
+    value: 83.33333333333333
+  - label: Unseen vocabulary 231001
+    baseline: 30.555555555555557
+    value: 93.75
+  - label: Memos 276007
+    baseline: 29.166666666666668
+    value: 88.19444444444444
+  - label: Memos 280031
+    baseline: 24.305555555555557
+    value: 85.41666666666667
+  - label: Memos 290021
+    baseline: 31.944444444444443
+    value: 86.80555555555556
 optimization:
   category: ''
   dataset: ''
@@ -46,23 +64,23 @@ optimization:
   dataset_reason: ''
   post: ''
 finetune:
-  checkpoint: https://huggingface.co/sdivyanshu90/counterproof-gpt-oss-adapter/tree/dd6f924c8e9bd3e57dc483d9ab454acd7cfc3afc
-  recipe: projects/posttraining/evidence/gpt/v2/recipe.yaml
-  command: python projects/posttraining/experiment.py gpt --suite v2 --split dev --steps 720 --train-worlds
-    144 --worlds 12 --out "$(mktemp -d)"
+  checkpoint: https://huggingface.co/sdivyanshu90/counterproof-gpt-oss-adapter/tree/64a0736a25f9813f8108c3ff729fdadc162613f0
+  recipe: projects/posttraining/evidence/gpt/routing/recipe.yaml
+  command: python projects/posttraining/experiment.py gpt --suite routing --steps 1080 --train-worlds
+    360 --worlds 24 --learning-rate 0.00005 --split dev --retention --out "$(mktemp -d)"
   dataset: https://huggingface.co/datasets/sdivyanshu90/counterproof-gpt-oss-cases
-  dataset_code: projects/posttraining/invoices.py
+  dataset_code: projects/posttraining/routing.py
   generated_with: []
-  eval_command: python projects/posttraining/experiment.py gpt --suite v2 --split test --steps 720
-    --train-worlds 144 --worlds 36 --out "$(mktemp -d)" --adapter sdivyanshu90/counterproof-gpt-oss-adapter
-    --adapter-revision dd6f924c8e9bd3e57dc483d9ab454acd7cfc3afc
-  eval_data: https://huggingface.co/datasets/sdivyanshu90/counterproof-gpt-oss-cases/blob/6fd030bf9b05df93515e0c14100b4e50719da1d9/test.jsonl
+  eval_command: python projects/posttraining/experiment.py gpt --suite routing --steps 1080 --train-worlds
+    360 --worlds 24 --learning-rate 0.00005 --split audit --out "$(mktemp -d)" --adapter sdivyanshu90/counterproof-gpt-oss-adapter
+    --adapter-revision 64a0736a25f9813f8108c3ff729fdadc162613f0
+  eval_data: https://huggingface.co/datasets/sdivyanshu90/counterproof-gpt-oss-cases/blob/345a672abab01476cb2ea0242069238db1df58d1/policy/audit-invoices.jsonl
   post: https://x.com/divsha22/status/2130863153622003757
 partner:
   used: ''
   url: ''
   video: ''
-final_review: false
+final_review: true
 trajectories: []
 builds_on:
 - White Circle Halo 1.3.1
@@ -70,31 +88,24 @@ builds_on:
 - Hugging Face Transformers and PEFT
 writeup: https://huggingface.co/spaces/sdivyanshu90/counterproof-gpt-oss-halo
 artifacts:
+- projects/posttraining/evidence/gpt/routing
 - projects/posttraining/evidence/gpt/v2
 agents:
 - name: Codex
   model: GPT-6
-notes: Halo 1.3.1 trained rank-8 LoRA on 576 examples with seed 73 for 720 steps. Equality scores
-  were 72/144 and 126/144. Floor and ceiling wording accounted for 25 of the 26 decision errors.
-  A rejection challenge scored 68/144 and 67/144. We used that challenge for later development trials
-  and kept the released weights unchanged. Across 24 new templates the base and adapter scored 220/432
-  and 225/432. The adapter scored 139/144 on direct bounds, 14/144 on explicit rejections and prohibitions
-  and 72/144 on compound rules. On separate rules with explicit paired actions, both scored 297/576
-  with full sentences. Splitting the action from the condition gave 278/576 and 562/576 with all
-  four correct in 37/144 and 137/144 groups. The original equality-only pilot scored 49/96 and 93/96.
-limitations: Synthetic prices and a narrow grammar. The main comparison recombines familiar phrases
-  across 12 held-out clause templates. Both arms receive verified totals and the decrease. The model
-  selects an operator. A deterministic comparison decides the violation. Performance on unrestricted
-  wording is weak, even on confident outputs. The explicit-action follow-up recognizes only one
-  fixed sentence form.
+notes: Rank-32 LoRA trained for two epochs over 2160 policy questions. A literal parser matched
+  all 432 familiar decisions and abstained on the other 864. On new memo seeds, correct actions
+  rose from 146/432 to 402/432. A four-example prompt gave 423/1296 and 1105/1296 on the main set.
+limitations: The clauses, actions and invoices are synthetic. Software supplies the numeric threshold
+  and both invoice totals. The model gets three constrained questions per clause. Some wording repeats
+  at different limits. This is not evidence for unattended payments or unrestricted contract interpretation.
 extra:
   model: "openai/gpt-oss-20b"
-  hardware_job: "6b1d03b583f78225c4a088a7"
-  training_job: "6b1d0216cc12545d6564ce30"
-  dataset_revision: "6fd030bf9b05df93515e0c14100b4e50719da1d9"
-  original_pilot: "https://github.com/sdivyanshu90/halo/tree/3cee1fb4755de8197c9df77317d44458077c3eb1/projects/posttraining/evidence/gpt"
-  supplemental_dataset_revision: "0197ccae69bdd7938c69f7f1803ca6198c607fc3"
-  action_comparison: "6b1d0eadcc12545d6564f39e"
-  fresh_clauses: "6b1d0d89cc12545d6564f07f"
-  offline_audit: "python projects/posttraining/audit_invoices.py"
-  public_run_record: "https://github.com/sdivyanshu90/halo/blob/counterproof-gpt-oss/projects/posttraining/evidence/gpt/v2/run.json"
+  model_revision: "6cee5e81ee83917806bbde320786a8fb61efebee"
+  training_job: "6b1d40dbcc12545d65657041"
+  hardware_job: "6b1d469583f78225c4a14027"
+  attention_sinks: "live and frozen in both arms"
+  prior_experiment: "https://github.com/sdivyanshu90/halo/blob/042c44539c5d6b51136a2ea4bd26a9c3f9e6ac7c/projects/posttraining/evidence/gpt/v2/run.json"
+  replay_job: "6b1d485383f78225c4a14817"
+  dataset_revision: "345a672abab01476cb2ea0242069238db1df58d1"
+  public_run_record: "https://github.com/sdivyanshu90/halo/blob/counterproof-gpt-oss/projects/posttraining/evidence/gpt/routing/run.json"

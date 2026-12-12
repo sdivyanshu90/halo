@@ -1,28 +1,28 @@
 # CounterProof
 
-Team lead @sdivyanshu90. Track `ft-gpt-oss`. Public branch `counterproof-gpt-oss`. Model ID `openai/gpt-oss-20b`.
+Team lead @sdivyanshu90. Branch `counterproof-gpt-oss`. Track `ft-gpt-oss`. Model `openai/gpt-oss-20b`.
 
-A quantity discount can make an invoice total fall. Does that drop violate a written bound? Each group crosses two executions with two complementary rules. Every execution and every clause occurs with both decisions. GPT-OSS selects a comparison operator, then the verifier applies it to the observed drop and limit.
+A volume rebate can make an invoice cheaper when a buyer adds one unit. We test whether a reader takes the right action when the drop is below, exactly at or above a supplied limit. Each group holds totals fixed and exchanges the two commands in a clause. A model that ignores their order cannot pass all six executions.
 
-Halo 1.3.1 trained rank-8 LoRA on 576 examples for 720 steps with seed 73. On one H200 across three cohorts, correct decisions rose from 219/432 to 406/432. Correct operators rose from 110/432 to 372/432. Complete groups rose from 1/108 to 84/108. Floor and ceiling wording accounted for 25 of the 26 errors.
+GPT-OSS sees the whole clause in each of three questions. It chooses the comparison, the action when true and the action when false. Code computes the totals and applies these predictions. The main run supplies no action markers. Halo 1.3.1 trained rank-32 LoRA with seed 73, learning rate 0.00005, two passes over 2,160 questions, batch size four and 1,080 steps. The runner keeps the pretrained attention sinks active and frozen for both arms. The [earlier operator study](../projects/posttraining/evidence/gpt/v2/run.json) used the default reset policy and is separate.
 
-The main task uses 12 new clause templates with familiar phrases. Performance fell to 225/432 on a separate wording test. A follow-up used a fixed format with opposite actions. Both models scored 297/576 on full sentences. Extracting the action in code and asking the model for the numeric condition gave 278/576 for the base and 562/576 for the adapter.
+On one H200 with nine test seeds, correct decisions rose from 371/1,296 to 1181/1,296. Entire groups rose from 1/216 to 177/216. The adapter scored 432/432 on familiar terms, 374/432 on new terms and 375/432 on memos. The literal parser matched all familiar decisions and abstained elsewhere. The adapter still approved 35 cases incorrectly. All errors count.
 
 ## Reproduce
 
 ```bash
-python projects/posttraining/experiment.py gpt --suite v2 --split test --steps 720 --train-worlds 144 --worlds 36 --out "$(mktemp -d)" --adapter sdivyanshu90/counterproof-gpt-oss-adapter --adapter-revision dd6f924c8e9bd3e57dc483d9ab454acd7cfc3afc
+python projects/posttraining/experiment.py gpt --suite routing --steps 1080 --train-worlds 360 --worlds 24 --learning-rate 0.00005 --split audit --out "$(mktemp -d)" --adapter sdivyanshu90/counterproof-gpt-oss-adapter --adapter-revision 64a0736a25f9813f8108c3ff729fdadc162613f0
+python projects/posttraining/experiment.py gpt --suite routing --steps 1080 --train-worlds 360 --worlds 24 --learning-rate 0.00005 --split dev --retention --out "$(mktemp -d)"
+python projects/posttraining/routing_report.py projects/posttraining/evidence/gpt/routing/audit.json
 ```
 
-[Predictions and controls](../projects/posttraining/evidence/gpt/v2) can also be checked offline with `python projects/posttraining/audit_invoices.py`. Hugging Face Jobs supplied H200 compute. This work uses OpenAI GPT-OSS, White Circle Halo, Transformers and PEFT. The invoice traces are synthetic. Open-ended violations and general contracts remain outside the test.
+## Limits and platforms
 
-[Writeup](https://huggingface.co/spaces/sdivyanshu90/counterproof-gpt-oss-halo) · [Adapter](https://huggingface.co/sdivyanshu90/counterproof-gpt-oss-adapter/tree/dd6f924c8e9bd3e57dc483d9ab454acd7cfc3afc) · [Data](https://huggingface.co/datasets/sdivyanshu90/counterproof-gpt-oss-cases/tree/0197ccae69bdd7938c69f7f1803ca6198c607fc3) · [X post](https://x.com/divsha22/status/2130863153622003757)
+These are generated English clauses with four comparisons, four actions and exactly two branches. The model has no access to payment tools. General checks gave 52/64 for both models. Math fell by one and instruction following rose by one.
 
-[Run record](../projects/posttraining/evidence/gpt/v2/run.json)
+Hugging Face Jobs supplied H200 GPUs. The Hub hosts all materials. We used White Circle Halo, OpenAI GPT-OSS, Transformers and PEFT.
 
-## Development comparison
-
-Test invoice routing under matched action reversals and boundary changes. The measurements above describe the published starting point.
+[Writeup](https://huggingface.co/spaces/sdivyanshu90/counterproof-gpt-oss-halo) · [Weights](https://huggingface.co/sdivyanshu90/counterproof-gpt-oss-adapter/tree/64a0736a25f9813f8108c3ff729fdadc162613f0) · [Dataset](https://huggingface.co/datasets/sdivyanshu90/counterproof-gpt-oss-cases/tree/345a672abab01476cb2ea0242069238db1df58d1) · [Public post](https://x.com/divsha22/status/2130863153622003757) · [Run record](../projects/posttraining/evidence/gpt/routing/run.json)
 
 ## Acknowledgment
 
