@@ -2,34 +2,41 @@ schema: 1
 track: ft-meta
 partner_tracks: []
 title: VisualDelta
-description: Inspect two versions of a workflow and identify the bypass status in
-  each image.
-base_commit: f46dfdbb0bd1217101ed308fd449485d0602d01e
+description: VisualDelta reads two versions of a workflow and locates gaps in the selected diagram.
+  Code checks whether either lane still bypasses a required gate. The renderer balances individual
+  pixels and ink counts across the two route labels.
+base_commit: "f46dfdbb0bd1217101ed308fd449485d0602d01e"
 run:
-  command: python projects/posttraining/experiment.py muse --out "$(mktemp -d)" --steps
-    300 --adapter sdivyanshu90/visualdelta-muse-adapter --adapter-revision 1d81dc87102ae843dbca24af6b235013eb84dcb2
-  config: projects/posttraining/evidence/muse/recipe.yaml
+  command: python -c 'from huggingface_hub import snapshot_download as d; import subprocess,sys,tempfile;
+    p=d("sdivyanshu90/visualdelta-muse-cases",repo_type="dataset",revision="0608ff9e07b244f8659ae65272d4527f78eaa214",allow_patterns=["runner/**"],local_dir=tempfile.mkdtemp(),token=False)+"/runner";
+    subprocess.run([sys.executable,p+"/projects/posttraining/experiment.py",*sys.argv[1:]],check=True)'
+    muse --suite v2 --split test --steps 600 --train-worlds 160 --worlds 32 --out "$(mktemp -d)"
+    --adapter sdivyanshu90/visualdelta-muse-adapter --adapter-revision 535dad268dc8262e75bc08405e9448483aec7a35
+  config: projects/posttraining/evidence/muse/v2/recipe.yaml
   gpus: 1
   hardware: H200
-  minutes: 8
+  minutes: 3
 result:
-  metric: Exact held-out answer accuracy
+  metric: Exact bypass decision for the requested diagram
   unit: percent
-  baseline: 59.375
-  value: 100.0
+  baseline: 56.25
+  value: 99.47916666666667
   repeats: 3
-  seed: 10711
-  conditions: Three disjoint generated cohorts; 16 paired groups per cohort. Same
-    frozen label scoring for base and adapter, and a separate adapter reload.
+  seed: 73
+  conditions: One H200 scored 192 questions across three generated cohorts, seeds 7039, 8053 and
+    9041. Each has 32 workflow pairs with two questions each. Each group of four pairs shares layouts.
+    Both arms use identical images, fixed placeholder A and causal logits over four possible gap
+    placements. The same rule converts the predicted placement to a bypass decision. Accuracy rose
+    from 108/192 to 191/192. Both answers were correct in 29/96 and 95/96 pairs.
   points:
-  - label: Cohort 10711
+  - label: Cohort 7039
     baseline: 59.375
+    value: 98.4375
+  - label: Cohort 8053
+    baseline: 54.6875
     value: 100.0
-  - label: Cohort 20717
-    baseline: 53.125
-    value: 100.0
-  - label: Cohort 30727
-    baseline: 65.625
+  - label: Cohort 9041
+    baseline: 54.6875
     value: 100.0
 optimization:
   category: ''
@@ -38,38 +45,49 @@ optimization:
   dataset_reason: ''
   post: ''
 finetune:
-  checkpoint: https://huggingface.co/sdivyanshu90/visualdelta-muse-adapter/tree/1d81dc87102ae843dbca24af6b235013eb84dcb2
-  recipe: projects/posttraining/evidence/muse/recipe.yaml
-  command: python projects/posttraining/experiment.py muse --out "$(mktemp -d)" --steps
-    300
+  checkpoint: https://huggingface.co/sdivyanshu90/visualdelta-muse-adapter/tree/535dad268dc8262e75bc08405e9448483aec7a35
+  recipe: projects/posttraining/evidence/muse/v2/recipe.yaml
+  command: python projects/posttraining/experiment.py muse --suite v2 --split dev --steps 600 --train-worlds
+    160 --worlds 16 --out "$(mktemp -d)"
   dataset: https://huggingface.co/datasets/sdivyanshu90/visualdelta-muse-cases
-  dataset_code: projects/posttraining/tasks.py
+  dataset_code: projects/posttraining/routes.py
   generated_with: []
-  eval_command: python projects/posttraining/experiment.py muse --out "$(mktemp -d)"
-    --steps 300 --adapter sdivyanshu90/visualdelta-muse-adapter --adapter-revision
-    1d81dc87102ae843dbca24af6b235013eb84dcb2
-  eval_data: https://huggingface.co/datasets/sdivyanshu90/visualdelta-muse-cases/blob/a11bcf33a0cae0c9f2ae2bdbca83281a3cd9e499/test.jsonl
-  post: ''
+  eval_command: python projects/posttraining/experiment.py muse --suite v2 --split test --steps
+    600 --train-worlds 160 --worlds 32 --out "$(mktemp -d)" --adapter sdivyanshu90/visualdelta-muse-adapter
+    --adapter-revision 535dad268dc8262e75bc08405e9448483aec7a35
+  eval_data: https://huggingface.co/datasets/sdivyanshu90/visualdelta-muse-cases/blob/0608ff9e07b244f8659ae65272d4527f78eaa214/test.jsonl
+  post: https://x.com/divsha22/status/2130864378962690086
 partner:
   used: ''
   url: ''
   video: ''
-final_review: false
+final_review: true
 trajectories: []
 builds_on:
 - White Circle Halo 1.3.1
 - meta-models/Muse-Glimmer-30B
 - Hugging Face Transformers and PEFT
+- Pillow for synthetic workflow rendering
 writeup: https://huggingface.co/spaces/sdivyanshu90/visualdelta-muse-halo
 artifacts:
-- projects/posttraining/evidence/muse
+- projects/posttraining/evidence/muse/v2
 agents:
 - name: Codex
   model: GPT-6
-notes: Both predictions correct on 19/48 base and 48/48 adapter histories.
-limitations: The image generator uses three nodes and one possible bypass. The task
-  measures paired binary classification within this visual grammar. Independently
-  drawn diagrams and larger graphs remain untested.
+notes: Halo 1.3.1 trained rank-16 attention LoRA for 600 steps on 320 questions with seed 73. Exact
+  gap placement rose from 57/192 to 190/192. Blank diagrams reduced adapter route accuracy to 96/192.
+  Swapping images moved all 192 predicted placements to the newly requested view. A narrow-gap challenge
+  gave 50/96 for the base and 96/96 for the adapter. Direct binary supervision gave 48/96 on development.
+  Placement supervision gave 96/96. The original two-pixel pilot scored 57/96 and 96/96 and used
+  a simpler generator.
+limitations: The data use a fixed three-node topology, two horizontal lanes and exactly two gaps.
+  A connected-line check can solve this drawing grammar. Performance on larger graphs and independently
+  drawn workflows is unknown.
 extra:
   model: "meta-models/Muse-Glimmer-30B"
-  hardware_job: "https://huggingface.co/jobs/sdivyanshu90/6b1a1170521aa6716e05d30f"
+  hardware_job: "6b1d03df83f78225c4a08968"
+  training_job: "6b1d013083f78225c4a080b4"
+  dataset_revision: "0608ff9e07b244f8659ae65272d4527f78eaa214"
+  challenge_data: "https://huggingface.co/datasets/sdivyanshu90/visualdelta-muse-cases/blob/0608ff9e07b244f8659ae65272d4527f78eaa214/challenge.jsonl"
+  original_pilot: "https://github.com/sdivyanshu90/halo/tree/7107ff69c9a0361ae6bc5a4740d69b8d4171ecbe/projects/posttraining/evidence/muse"
+  public_run_record: "https://github.com/sdivyanshu90/halo/blob/visualdelta-muse/projects/posttraining/evidence/muse/v2/run.json"
