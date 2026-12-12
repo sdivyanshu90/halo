@@ -2,21 +2,21 @@
 
 [Interactive results](https://huggingface.co/spaces/sdivyanshu90/arrowflow-gemma-halo) · [Benchmark evidence](../artifacts/arrowflow) · Branch `arrowflow-opt-gemma`
 
-The google/gemma-4-26B-A4B-it preparation row rose from **3,380.7 to 6,293.7 input rows/s** on 16 pinned CPUs (1.8616×). Median launch-to-exit time fell from 45.90 to 32.25 seconds. This measures offline preparation. Training throughput and model quality are outside the test.
+The google/gemma-4-26B-A4B-it preparation row rose from **3,329.4 to 8,128.5 input rows/s** on 16 pinned CPUs (2.4414×). Median launch-to-exit time fell from 46.55 to 28.85 seconds. This measures offline preparation. Training throughput and model quality are outside the test.
 
-Gemma’s map step alone cost 20.15 seconds. The new path brought that down to 10.17. Here the map alone saved more time than the entire stock filter took.
+Gemma’s map step alone cost 20.33 seconds. The new path brought that down to 6.24. Here the map alone saved more time than the entire stock filter took.
 
 ## Implementation
 
-Within eligible native HF text maps, encode up to 32 independent documents together without computing character offsets. Preserve the existing EOS, rejection and truncation rules. Build int32 ID and int8 mask lists over shared Arrow offsets. A raw row is all live or a rejection sentinel, so the first mask entry suffices after checking length. Custom tokenizers and incompatible schemas keep the scalar path.
+Inside one batch of up to 1,024 documents, split at isolated spaces only for supported byte-pair grammars. Keep spaces on the right. Arrow dictionary encoding groups identical input fragments. The native tokenizer processes the keys and a gather restores order. Each batch starts fresh. Unsupported grammars or too few repeats use whole documents. Testing for repetition can slow unique text.
 
-On fork, pass the scoped read-only callable by inheritance instead of repeatedly copying an encoder into its own workers. Spawn and forkserver retain serialization. The original map identity determines the fingerprint. There is no prepared-output reuse between launches.
+Apply Halo’s EOS, rejection and truncation rules per document. Token and mask lists share offsets. The length and first mask entry determine validity for raw text. Forked workers inherit the scoped read-only encoder. Spawn and forkserver retain serialization. Custom hooks and incompatible schemas keep the scalar path.
 
 ## Evidence
 
-One stock and one candidate warm-up preceded four interleaved measured launches per side. The pinned 100,000-row FineWeb-Edu sample yielded 90,458,604 packed tokens across 22,159 rows. All ten launches matched in content and batch digests. Two independent standalone runs matched those batch digests. The GemmaTokenizer screen also matched 1,716 scalar results.
+One stock and one candidate warm-up preceded four interleaved measured launches per side. The pinned 100,000-row FineWeb-Edu sample yielded 90,458,604 packed tokens across 22,159 rows. All ten launches matched in content and batch digests. Two independent standalone runs matched those batch digests. The GemmaTokenizer screen also matched 4,500 scalar results.
 
-The same team patch serves seven model tracks. Each has a separate official measurement. We reuse Halo’s coordination and packing, HF Datasets and Tokenizers, NumPy and Arrow. The implementation commit `27a6b5108cc16ba5af37e15336c674c4ff9bb7ff` is a parent of this submission.
+The [prior batch implementation](https://github.com/sdivyanshu90/halo/blob/b11f17431fdc78b68f60f86b755982ccb193dfd4/artifacts/arrowflow/result.json) measured 1.862× separately. A [single-CPU study](../artifacts/arrowflow/piece_study.json) isolates dictionary selection. The same team patch serves seven tracks with separate measurements. We reuse Halo’s coordination and packing, HF Datasets and Tokenizers, NumPy and Arrow. Commit `9503652dd8c6902db6f282b9e8003f995ea325f5` is a parent of this submission.
 
 ## Reproduce
 
