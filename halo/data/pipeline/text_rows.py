@@ -205,6 +205,7 @@ def supports_text_batches(tokenizer: PreTrainedTokenizer) -> bool:
     return (
         encoder.truncation is None
         and encoder.padding is None
+        and not getattr(encoder.model, "dropout", None)
         and encoder.encode_special_tokens == tokenizer.split_special_tokens
     )
 

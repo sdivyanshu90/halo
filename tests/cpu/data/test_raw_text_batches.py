@@ -5,11 +5,13 @@ import random
 import pyarrow as pa
 import pytest
 from datasets import Dataset
+from multiprocess import get_start_method
 from tokenizers import Tokenizer, models, pre_tokenizers
 from transformers import PreTrainedTokenizerFast
 
 from halo.data.collators.packing import DataCollatorWithPacking
-from halo.data.pipeline.coordinated_map import coordinated_pack
+from halo.data.pipeline.coordinated_map import _inherited_map, coordinated_map, coordinated_pack
+from halo.data.pipeline.map_cache_key import CACHE_KEY_ATTR
 from halo.data.pipeline.rejected_rows import is_valid_example
 from halo.data.pipeline.text_rows import build_text_batch_processor, build_text_row_processor, supports_text_batches
 from halo.data.preprocessed.metadata import PreprocessingConfig
@@ -66,6 +68,31 @@ def test_only_unmodified_tokenizer_contract_uses_native_batches():
     tokenizer.backend_tokenizer.no_truncation()
     tokenizer.split_special_tokens = True
     assert not supports_text_batches(tokenizer)
+
+
+def test_readonly_transport_preserves_map_identity_and_scope(tmp_path, monkeypatch):
+    monkeypatch.setenv("HF_DATASETS_CACHE", str(tmp_path / "first"))
+    source = Dataset.from_dict({"x": list(range(20))})
+    prior = _inherited_map.get()
+
+    def twice(row):
+        return {"y": 2 * row["x"]}
+
+    ordinary = coordinated_map(source, twice, num_proc=2)
+    monkeypatch.setenv("HF_DATASETS_CACHE", str(tmp_path / "second"))
+    shared = coordinated_map(source, twice, num_proc=2, inherit_readonly=True)
+    assert shared.to_dict() == ordinary.to_dict()
+    assert getattr(shared, CACHE_KEY_ATTR) == getattr(ordinary, CACHE_KEY_ATTR)
+
+    def scoped(row):
+        return {"active": _inherited_map.get() is not None}
+
+    inspection = coordinated_map(source, scoped, num_proc=2, inherit_readonly=True)
+    assert list(inspection["active"]) == [get_start_method() == "fork"] * len(source)
+    assert _inherited_map.get() is prior
+    with pytest.raises(TypeError, match="keep_in_memory"):
+        coordinated_map(source, twice, num_proc=2, inherit_readonly=True, keep_in_memory=True)
+    assert _inherited_map.get() is prior
 
 
 def test_zero_ids_and_rejections_are_distinct():
