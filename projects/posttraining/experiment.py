@@ -132,7 +132,9 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--steps", type=int, default=72)
     parser.add_argument("--worlds", type=int, default=16)
-    parser.add_argument("--suite", choices=["original", "v2", "polarity", "contrast", "probes"], default="original")
+    parser.add_argument(
+        "--suite", choices=["original", "v2", "polarity", "contrast", "probes", "routing"], default="original"
+    )
     parser.add_argument("--split", choices=["test", "dev", "challenge"], default="test")
     parser.add_argument("--train-worlds", type=int, default=96)
     parser.add_argument("--learning-rate", type=float, help="Override the SFT rate in development trials")
@@ -167,8 +169,8 @@ def main():
     project = None
     if args.suite != "original":
         module = {"muse": "routes", "gpt": "invoices", "inkling": "transfer"}[family]
-        if args.suite in ("polarity", "contrast", "probes"):
-            if family != "gpt" or args.split == "challenge":
+        if args.suite in ("polarity", "contrast", "probes", "routing"):
+            if family != "gpt" or (args.split == "challenge" and args.suite != "routing"):
                 parser.error("The polarity protocol supports GPT dev or test")
             module = args.suite
         if not Path(__file__).with_name(module + ".py").exists():
@@ -211,13 +213,13 @@ def main():
                 case["images"] = case["images"][::-1]
             else:
                 case["images"] = [PillowImage.new("RGB", img.size, "white") for img in case["images"]]
-    decompose = args.suite == "probes" or args.action_clauses == "factored"
+    decompose = args.suite in ("probes", "routing") or args.action_clauses == "factored"
     if decompose:
         persist(test, out / "invoices.jsonl")
         invoices = test
-        if args.suite == "probes":
+        if args.suite in ("probes", "routing"):
             train = benchmark.questions(train)
-            choices = "YN"
+            choices = "YN" if args.suite == "probes" else "ABCD"
         test = evaluation.questions(test)
         project = None
     gold = {r["id"]: r for r in test}
@@ -264,6 +266,10 @@ def main():
             lora_target_modules=["q_proj", "v_proj"],
             attn_implementation="eager",
         )
+        if args.suite == "routing":
+            cfg.update(
+                lora_r=32, lora_alpha=64, warmup_steps=80, lora_target_modules=["q_proj", "k_proj", "v_proj", "o_proj"]
+            )
     if family == "muse":
         if args.suite == "v2":
             cfg.update(learning_rate=0.0001, warmup_steps=25)

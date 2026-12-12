@@ -20,6 +20,10 @@ python projects/posttraining/experiment.py gpt --suite v2 --split test --steps 7
 
 [Run record](../projects/posttraining/evidence/gpt/v2/run.json)
 
+## Development comparison
+
+Test invoice routing under matched action reversals and boundary changes. The measurements above describe the published starting point.
+
 ## Acknowledgment
 
 Rules read and accepted by @sdivyanshu90, 2026-12-05.
