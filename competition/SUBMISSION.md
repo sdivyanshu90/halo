@@ -2,21 +2,21 @@
 
 [Interactive results](https://huggingface.co/spaces/sdivyanshu90/arrowflow-inkling-halo) · [Benchmark evidence](../artifacts/arrowflow) · Branch `arrowflow-opt-inkling`
 
-The thinkingmachines/Inkling-2-Small preparation row rose from **3,815.7 to 5,895.6 input rows/s** on 16 pinned CPUs (1.5451×). Median launch-to-exit time fell from 41.80 to 32.05 seconds. This measures offline preparation. Training throughput and model quality are outside the test.
+The thinkingmachines/Inkling-2-Small preparation row rose from **3,709.3 to 7,934.3 input rows/s** on 16 pinned CPUs (2.1390×). Median launch-to-exit time fell from 42.95 to 28.50 seconds. This measures offline preparation. Training throughput and model quality are outside the test.
 
 Inkling produced 95,781,865 packed tokens, the most among our seven runs on the same text sample. The filter can decide whether a document survived without iterating through every token.
 
 ## Implementation
 
-Within eligible native HF text maps, encode up to 32 independent documents together without computing character offsets. Preserve the existing EOS, rejection and truncation rules. Build int32 ID and int8 mask lists over shared Arrow offsets. A raw row is all live or a rejection sentinel, so the first mask entry suffices after checking length. Custom tokenizers and incompatible schemas keep the scalar path.
+Inside one batch of up to 1,024 documents, split at isolated spaces only for supported byte-pair grammars. Keep spaces on the right. Arrow dictionary encoding groups identical input fragments. The native tokenizer processes the keys and a gather restores order. Each batch starts fresh. Unsupported grammars or too few repeats use whole documents. Testing for repetition can slow unique text.
 
-On fork, pass the scoped read-only callable by inheritance instead of repeatedly copying an encoder into its own workers. Spawn and forkserver retain serialization. The original map identity determines the fingerprint. There is no prepared-output reuse between launches.
+Apply Halo’s EOS, rejection and truncation rules per document. Token and mask lists share offsets. The length and first mask entry determine validity for raw text. Forked workers inherit the scoped read-only encoder. Spawn and forkserver retain serialization. Custom hooks and incompatible schemas keep the scalar path.
 
 ## Evidence
 
-One stock and one candidate warm-up preceded four interleaved measured launches per side. The pinned 100,000-row FineWeb-Edu sample yielded 95,781,865 packed tokens across 23,469 rows. All ten launches matched in content and batch digests. Two independent standalone runs matched those batch digests. The TokenizersBackend screen also matched 1,716 scalar results.
+One stock and one candidate warm-up preceded four interleaved measured launches per side. The pinned 100,000-row FineWeb-Edu sample yielded 95,781,865 packed tokens across 23,469 rows. All ten launches matched in content and batch digests. Two independent standalone runs matched those batch digests. The TokenizersBackend screen also matched 4,932 scalar results.
 
-The same team patch serves seven model tracks. Each has a separate official measurement. We reuse Halo’s coordination and packing, HF Datasets and Tokenizers, NumPy and Arrow. The implementation commit `27a6b5108cc16ba5af37e15336c674c4ff9bb7ff` is a parent of this submission.
+The [prior batch implementation](https://github.com/sdivyanshu90/halo/blob/d78eea66d3facd26a1f8c99a87eabf316d7f09d7/artifacts/arrowflow/result.json) measured 1.545× separately. A [single-CPU study](../artifacts/arrowflow/piece_study.json) isolates dictionary selection. The same team patch serves seven tracks with separate measurements. We reuse Halo’s coordination and packing, HF Datasets and Tokenizers, NumPy and Arrow. Commit `9503652dd8c6902db6f282b9e8003f995ea325f5` is a parent of this submission.
 
 ## Reproduce
 

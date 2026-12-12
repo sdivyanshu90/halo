@@ -21,6 +21,7 @@ from halo.data.conversation import (
     resolve_json_value,
 )
 from halo.data.pipeline.rejected_rows import build_rejection_row
+from halo.data.pipeline.text_pieces import encode_documents, piece_boundaries
 from halo.models.introspection.context_window import is_bounded_length
 
 _TEXT_RENDER_KNOBS = (
@@ -155,8 +156,8 @@ def build_chat_row_processor(
 
 
 def _finish_text_ids(
-    ids: list[int], eos_id: int | None, max_length: int, append_eos: bool, truncate: bool
-) -> list[int]:
+    ids: list[int] | np.ndarray, eos_id: int | None, max_length: int, append_eos: bool, truncate: bool
+) -> list[int] | np.ndarray:
     add_eos = append_eos and eos_id is not None
     # Reserve the last slot for EOS before appending, so an at/over-max_length doc keeps its EOS.
     if truncate:
@@ -164,7 +165,7 @@ def _finish_text_ids(
         if len(ids) > cap:
             ids = ids[:cap]
     if add_eos:
-        ids = ids + [eos_id]
+        ids = np.append(ids, np.int32(eos_id)) if isinstance(ids, np.ndarray) else ids + [eos_id]
     return ids
 
 
@@ -215,18 +216,19 @@ def build_text_batch_processor(
 ) -> Callable[[dict[str, list]], pa.Table]:
     """Encode independent documents without character offsets, then share one set of Arrow list offsets."""
     eos_id = tokenizer.eos_token_id
+    boundaries = piece_boundaries(tokenizer.backend_tokenizer)
 
     def process_batch(batch) -> pa.Table:
         texts = batch[text_field]
         valid = [text for text in texts if isinstance(text, str) and text]
-        encoded = tokenizer.backend_tokenizer.encode_batch_fast(valid, add_special_tokens=False) if valid else []
+        encoded = encode_documents(tokenizer.backend_tokenizer, valid, boundaries)
         if len(valid) != len(encoded):
             raise ValueError("Batch tokenization returned a different number of documents")
         ids = iter(encoded)
         documents, rejected = [], []
         for index, text in enumerate(texts):
             if isinstance(text, str) and text:
-                documents.append(_finish_text_ids(next(ids).ids, eos_id, max_length, append_eos, truncate))
+                documents.append(_finish_text_ids(next(ids), eos_id, max_length, append_eos, truncate))
             else:
                 documents.append(build_rejection_row()["input_ids"])
                 rejected.append(index)
