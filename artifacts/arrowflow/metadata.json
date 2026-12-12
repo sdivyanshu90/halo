@@ -1,0 +1,27 @@
+{
+  "row": "qwen3-4b-data-processing-cpu16",
+  "files": {
+    "halo/data/pipeline/coordinated_map.py": "df029f0c27e0ff9d5ff47419d383ff9ae47a408dd3f4e1beae495f0a093be45c",
+    "halo/data/pipeline/text_rows.py": "773204d468b3bd395d55af6db46084350e40bd55ca3f6c12e204e038d9878141",
+    "halo/data/preprocessed/tokenization.py": "c192fa5489550f40a5359b2f61242e6d072d441b57faf0febd2e48c4f77b632b",
+    "tests/cpu/data/test_raw_text_batches.py": "777d326e37a1af039b2380abb56da992b6f73648863e9c14ec639bedfde6fcc4"
+  },
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition, 620.73.04",
+  "cpu": "Intel(R) Xeon(R) Platinum 8559C",
+  "candidate": "27a6b5108cc16ba5af37e15336c674c4ff9bb7ff",
+  "base": "b33183caa566f75af85d7d9d71b53f28ac91bd47",
+  "python": "3.12.3",
+  "command": [
+    "python",
+    "scripts/benchmarks/reference/compare.py",
+    "run",
+    "qwen3-4b-data-processing-cpu16",
+    "--base",
+    "b33183caa566f75af85d7d9d71b53f28ac91bd47",
+    "--repeats",
+    "4"
+  ],
+  "exit_code": 0,
+  "wall_seconds": 414.09,
+  "report_exit_code": 0
+}
