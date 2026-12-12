@@ -1,0 +1,61 @@
+{
+  "comparison": {
+    "job_id": "6b1d64e383f78225c4a180c1",
+    "gpu": "rtx-pro-6000",
+    "image": "public.ecr.aws/whitecircle/halo@sha256:828187917641e74394a435d907de31fb69a8d3d579dc8cf974fc009e16f4040c",
+    "halo_commit": "b33183caa566f75af85d7d9d71b53f28ac91bd47",
+    "job_wall_seconds": 426.1,
+    "step_seconds": [
+      424.96
+    ]
+  },
+  "comparison_archive_sha256": "cc75f9132e3c17c8a641ec228b34d9e7a6abec591fad77fddb907e3341e85a81",
+  "edge_checks": {
+    "job_id": "6b1d62e3cc12545d6565babc",
+    "gpu": "rtx-pro-6000",
+    "image": "public.ecr.aws/whitecircle/halo@sha256:828187917641e74394a435d907de31fb69a8d3d579dc8cf974fc009e16f4040c",
+    "halo_commit": "b33183caa566f75af85d7d9d71b53f28ac91bd47",
+    "job_wall_seconds": 601.31,
+    "step_seconds": [
+      32.29,
+      567.75
+    ]
+  },
+  "start_methods": {
+    "job_id": "6b1d67e0cc12545d6565bd29",
+    "gpu": "rtx-pro-6000",
+    "image": "public.ecr.aws/whitecircle/halo@sha256:828187917641e74394a435d907de31fb69a8d3d579dc8cf974fc009e16f4040c",
+    "halo_commit": "b33183caa566f75af85d7d9d71b53f28ac91bd47",
+    "job_wall_seconds": 247.25,
+    "step_seconds": [
+      246.11
+    ]
+  },
+  "common_commit": "27a6b5108cc16ba5af37e15336c674c4ff9bb7ff",
+  "standalone": {
+    "job_id": "6b1d669d83f78225c4a181e4",
+    "gpu": "rtx-pro-6000",
+    "image": "public.ecr.aws/whitecircle/halo@sha256:828187917641e74394a435d907de31fb69a8d3d579dc8cf974fc009e16f4040c",
+    "halo_commit": "b33183caa566f75af85d7d9d71b53f28ac91bd47",
+    "job_wall_seconds": 972.99,
+    "step_seconds": [
+      971.85
+    ]
+  },
+  "row": "gpt-oss-20b-data-processing-cpu16",
+  "rows_per_second": {
+    "base": 3826.5897809069793,
+    "head": 6014.044269029757
+  },
+  "gain": 1.5716459336815316,
+  "output_rows": 21652,
+  "output_tokens": 88351955,
+  "content_sha256": "9382032f05dafc72ba7ffa6eab679b73056873d8d2ef817dc4007985fd17982f",
+  "batch_digests_sha256": "aeed7cb143e29f471ef3492b9010e191226e37217f7b7a1b68e18ee13740e306",
+  "versions": {
+    "transformers": "5.24.1",
+    "tokenizers": "0.23.1",
+    "pyarrow": "24.0.0",
+    "datasets": "5.0.1"
+  }
+}

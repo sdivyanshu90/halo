@@ -12,6 +12,7 @@ import shutil
 import types
 import uuid
 from collections.abc import Callable
+from contextvars import ContextVar
 from typing import Any
 
 import datasets
@@ -21,6 +22,7 @@ import pyarrow.compute as pc
 from datasets import Dataset, DatasetDict, LargeList, List, load_from_disk
 from datasets import Image as ImageFeature
 from datasets import fingerprint as hf_fingerprint
+from multiprocess import get_start_method
 from multiprocess.reduction import ForkingPickler
 from trl.data_utils import _pack_bfd, _pack_wrapped
 
@@ -141,6 +143,19 @@ def reject_self_capturing_fn(func: Callable, num_proc: int | None, operation: st
         )
 
 
+# A datasets map creates its own pool while the context is active. Each forked child already has the
+# parent's immutable callable. No tokenizer state, data or map output is retained across operations.
+_inherited_map: ContextVar[Callable | None] = ContextVar("inherited_map", default=None)
+
+
+def _read_inherited_map(cache_key: str) -> Callable:
+    """Resolve in a fresh fork. The same cache key as the pickle path travels in the task fingerprint."""
+    fn = _inherited_map.get()
+    if fn is None:
+        raise RuntimeError(f"No inherited map callable for {cache_key}")
+    return fn
+
+
 def _load_map_callable(payload: bytes, cache_key: str) -> Callable:
     """The bare callable a :class:`_PickledOnceCallable` pickled; ``cache_key`` only enters the fingerprint."""
     return ForkingPickler.loads(payload)
@@ -155,11 +170,14 @@ class _PickledOnceCallable:
         self._fn = functools.partial(fn, **fn_kwargs) if fn_kwargs else fn
         self._cache_key = cache_key
         self._payload: bytes | None = None
+        self._inherited = self._fn is _inherited_map.get()
 
     def __call__(self, *args, **kwargs):
         return self._fn(*args, **kwargs)
 
     def __reduce__(self):
+        if self._inherited:
+            return _read_inherited_map, (self._cache_key,)
         if self._payload is None:
             # The pickler the pool's task queue uses, so a worker rebuilds what a per-task pickle would carry.
             self._payload = bytes(ForkingPickler.dumps(self._fn))
@@ -335,12 +353,21 @@ def coordinated_map(
     num_proc: int = DATASET_NUM_PROC,
     cache_key_extras: dict | None = None,
     decode_images: bool = True,
+    inherit_readonly: bool = False,
     **map_kwargs,
 ) -> Dataset | DatasetDict:
     """COLLECTIVE: a deterministically-cached ``dataset.map``; ``cache_key_extras`` keys the output-affecting tunables
     the function's source and closure do not show. ``decode_images=False`` hands ``map_fn`` each ``Image`` value as
-    stored, ``{"bytes", "path"}``, so an image it passes on keeps its encoded bytes; it needs ``features`` pinned."""
-    return _cached_map_or_filter("map", dataset, map_fn, desc, num_proc, map_kwargs, cache_key_extras, decode_images)
+    stored, ``{"bytes", "path"}``, so an image it passes on keeps its encoded bytes; it needs ``features`` pinned.
+    A read-only callable may opt into fork inheritance. Other start methods still serialize it once."""
+    share = inherit_readonly and _maps_in_workers(num_proc) and get_start_method() == "fork"
+    token = _inherited_map.set(map_fn if share else None)
+    try:
+        return _cached_map_or_filter(
+            "map", dataset, map_fn, desc, num_proc, map_kwargs, cache_key_extras, decode_images
+        )
+    finally:
+        _inherited_map.reset(token)
 
 
 def coordinated_filter(
