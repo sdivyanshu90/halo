@@ -1,32 +1,34 @@
 # SpecWitness
 
-Team lead @sdivyanshu90. Public branch `work`. Primary track `ft-hf`. Partner tracks OpenRouter and Nebius Token Factory. Model ID `Qwen/Qwen3-4B-Instruct-2507`.
+Team lead: @sdivyanshu90. Public branch `work`. Track `ft-hf`. Model `Qwen/Qwen3-4B-Instruct-2507`. Also entered for Nebius Token Factory and OpenRouter.
 
-SpecWitness trains Qwen3-4B-Instruct-2507 with Halo to predict revised requirements at three public boundary probes. A deterministic step supplies arithmetic facts. A separate evaluator runs each proposed witness against the candidate program and a reference implementation.
+A correct change on one reading of a business rule can be a bug on another. We hold the candidate code fixed, vary two clauses independently, and ask Qwen to name the expected outcomes on three public requests. A restricted interpreter runs the candidate. A separate evaluator checks every report and enumerates 108 valid inputs to identify the broken programs.
 
-On one RTX 6000 PRO, the base detected 154/576 held-out regressions. The step-216 adapter detected 480/576. False accusations fell from 107/288 to 38/288. Inference seeds 73, 193 and 911 repeated the same 288 tasks. The held-out tasks span 24 synthetic groups with bounded inputs. A literal-replacement comparator detected 120/192 regressions and falsely accused 48/96 controls.
+## Results
+
+Each of 216 panels has four policies, one matching the program. Correct code must receive no reports. Broken code needs at least one true report and no false ones. Malformed answers fail. On nine fresh case seeds, clean verdicts rose from 296 to 851 out of 864 and false accusations fell from 163 to four out of 216. The adapter got all three expectations right in 847 cases. It handled every policy in 206 panels, up from six. On four additional handoff notices it scored 246/288, up from 62.
+
+We chose the recipe without comparison hints after the first 864-case study. The reported confirmation uses new seeds. Both arms still receive arithmetic totals. Synthetic rules and targeted probes limit the result. Removing an untested exception left 72 of 288 regressions undetected. A single numeric replacement solved our earlier bounded benchmark, which prompted this redesign.
 
 ## Reproduce
 
+From the repository root in the official Halo 1.3.0 Blackwell image, on one RTX PRO 6000.
+
 ```bash
-bash specwitness/configs/reproduce-challenge.sh sdivyanshu90/specwitness-halo
+python -m specwitness.dispatch --steps 576 --train-groups 576 --rate 0.00010 --varied --split confirm --groups 24 --out "$(mktemp -d)" --adapter sdivyanshu90/specwitness-halo --revision 619dbdbfbcf807bdbdb533349c9502f4dd3bd1ed
+python -m specwitness.panel_check artifacts/contracts/confirm
+python -m specwitness.check_review
 ```
 
-The manifest pins a standalone copy of this runner for the original Halo checkout. The independent replay took 425 seconds including setup.
+Halo trained rank-16 LoRA for 576 steps on 2,304 policies. The manifest includes training and standalone evaluation commands. [Predictions and run record](../artifacts/contracts/run.json) · [Controls](../artifacts/contracts/controls.json) · [Partner comparisons](../artifacts/contracts/review.json)
 
 ## Platforms used
 
-OpenRouter served 90 independent reviews from Gemma 3 27B and GPT-OSS 20B. Nebius Token Factory served 45 blind corrections from Qwen3 30B A3B. The rule kept an assertion only when both reviewers accepted it. It selected 20 corrections and raised exact assertions from 24/45 to 33/45. Always applying the correction gave 34/45. This error-enriched sample measures selective repair. We generated all corrections for comparison.
+Hugging Face Jobs supplied training and evaluation. For an earlier adapter, Nebius Token Factory returned 45 blind Qwen3 30B A3B corrections and OpenRouter supplied 90 GPT-OSS 20B and Gemma 3 27B reviews. Requiring both reviews to keep an assertion raised exact predictions from 24/45 to 33/45. The error-enriched sample cannot estimate production accuracy. The writeup includes usage, routing alternatives and all saved decisions.
 
-[Audit and replay](../artifacts/partner-audit) · [Writeup](https://huggingface.co/spaces/sdivyanshu90/specwitness-halo) · [Weights](https://huggingface.co/sdivyanshu90/specwitness-halo) · [Data](https://huggingface.co/datasets/sdivyanshu90/specwitness-halo-data)
+[Writeup](https://huggingface.co/spaces/sdivyanshu90/specwitness-halo) · [Weights](https://huggingface.co/sdivyanshu90/specwitness-halo/tree/619dbdbfbcf807bdbdb533349c9502f4dd3bd1ed) · [Dataset](https://huggingface.co/datasets/sdivyanshu90/specwitness-halo-data/tree/6d4ca0dc8ca249558c77a31f46e32d4bedcb6837) · [Public post](https://x.com/divsha22/status/2129466174228611461)
 
-White Circle Halo, Qwen, Transformers and PEFT supplied the training stack. Codex assisted with implementation and verification.
-
-[Run record](../artifacts/anonymous-replay/run.json)
-
-## Development comparison
-
-Compare a fixed-budget change probe on disjoint business rules. The measurements above describe the published starting point.
+White Circle Halo, Qwen, Transformers and PEFT supplied the stack. Codex helped implement and test it.
 
 ## Acknowledgment
 
