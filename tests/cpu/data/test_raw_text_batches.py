@@ -14,6 +14,7 @@ from halo.data.pipeline.rejected_rows import is_valid_example
 from halo.data.pipeline.text_rows import build_text_batch_processor, build_text_row_processor
 from halo.data.preprocessed.metadata import PreprocessingConfig
 from halo.data.preprocessed.tokenization import _raw_text_validity, tokenize_dataset
+from scripts.benchmarks.reference.preparation import digest_rows
 
 
 @pytest.mark.parametrize("truncate", [False, True])
@@ -78,3 +79,30 @@ def test_bake_matches_scalar_map_and_collator(workers, tmp_path, monkeypatch):
         assert stock_batch[field].equal(candidate_batch[field])
     with pytest.raises(ValueError, match="Every example"):
         tokenize_dataset(source.select(range(32)), tokenizer, config)
+
+
+def test_literal_corpus_contract_and_corrupt_digest(tmp_path, monkeypatch):
+    """Check IDs and EOS directly and prove that equal shape and token count do not imply integrity."""
+    monkeypatch.setenv("HF_DATASETS_CACHE", str(tmp_path))
+    backend = Tokenizer(models.WordLevel({"<unk>": 0, "<eos>": 1, "a": 2, "b": 3}, unk_token="<unk>"))
+    backend.pre_tokenizer = pre_tokenizers.Whitespace()
+    tokenizer = PreTrainedTokenizerFast(tokenizer_object=backend, eos_token="<eos>")
+    source = Dataset.from_dict({"text": ["a b a", "", None, "   ", "b", "é a"]})
+    config = PreprocessingConfig(
+        model_name_or_path="test", mode="text", max_length=3, pack_sequences=False, num_proc=1
+    )
+    actual = tokenize_dataset(source, tokenizer, config)
+    ids = [[2, 3, 1], [1], [3, 1], [0, 2, 1]]
+    expected = Dataset.from_dict({"input_ids": ids, "attention_mask": [[1] * len(row) for row in ids]})
+    assert actual.to_dict() == expected.to_dict()
+    columns = ["input_ids", "attention_mask"]
+    expected_digest = digest_rows(expected, columns)
+    assert digest_rows(actual, columns) == expected_digest
+    corrupt = expected.map(lambda row, i: {"input_ids": [3, 2, 1] if i == 0 else row["input_ids"]}, with_indices=True)
+    wrong = digest_rows(corrupt, columns)
+    assert wrong["tokens"] == expected_digest["tokens"]
+    assert wrong["batch_digests"] != expected_digest["batch_digests"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
