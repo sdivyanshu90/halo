@@ -22,6 +22,10 @@ Hugging Face Jobs ran training and evaluation. This work builds on White Circle 
 
 [Run record](../projects/rewind/evidence/v2/run.json)
 
+## Development comparison
+
+Train Lightning to distinguish publication, validity and draft dates. The measurements above describe the published starting point.
+
 ## Acknowledgment
 
 Rules read and accepted by @sdivyanshu90, 2026-12-05.
