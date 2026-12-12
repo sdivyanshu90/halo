@@ -3,10 +3,11 @@ track: opt-hf
 partner_tracks:
 - modal
 - firecrawl
-title: ArrowFlow prepares packed Qwen3 4B text 1.741× faster on 16 CPUs
-description: Batch eligible raw documents in Halo’s map workers. Share offsets across Arrow token
-  and mask columns, read only the first mask entry for validity and inherit the read-only encoder
-  in forked workers. The Qwen3 4B reference row preserved every output digest.
+title: ArrowFlow reaches 2.470× stock Qwen3 4B text preparation throughput on 16 CPUs
+description: Within each eligible batch, dictionary encode repeated input fragments at safe byte-pair
+  boundaries. The native tokenizer processes the keys. An Arrow gather restores the original document
+  order. Sharing list offsets and inheriting the read-only encoder reduce further overhead. All
+  Qwen3 4B output digests matched.
 base_commit: "b33183caa566f75af85d7d9d71b53f28ac91bd47"
 run:
   command: python scripts/benchmarks/reference/compare.py measure qwen3-4b-data-processing-cpu16
@@ -18,23 +19,23 @@ result:
   metric: rows per second over the whole pinned text sample, on 16 pinned CPUs
   unit: rows/s
   repeats: 4
-  baseline: 3661.5
-  value: 6372.9
+  baseline: 3551.4
+  value: 8773.6
   conditions: 'reference row qwen3-4b-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml),
     CPU only, 16 map workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded
     warm-up launch per side, 4 interleaved repeats per side, base b33183caa566f75af85d7d9d71b53f28ac91bd47,
-    gain 1.7405 (+74.05%): the geometric mean of the speedups of the 1 points both sides fit, a
+    gain 2.4704 (+147.04%): the geometric mean of the speedups of the 1 points both sides fit, a
     point within noise counted as 1.0 (none). Not measured: none. Checks passed on every repeat:
     inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median
-    base/head and the head''s warm-up launch: whole sample 42.0/30.6, 31.5. Seconds the head''s
-    median saves in the clock and from launch to exit: whole sample 11.6/11.4. The head''s warm-up
-    launch in the clock over its measured median: whole sample 1.04. CPU seconds in the clock per
-    pinned CPU and second, the median base/head: whole sample 0.71/0.66 by process tree, 0.71/0.66
+    base/head and the head''s warm-up launch: whole sample 43.1/26.5, 26.2. Seconds the head''s
+    median saves in the clock and from launch to exit: whole sample 16.8/16.7. The head''s warm-up
+    launch in the clock over its measured median: whole sample 0.98. CPU seconds in the clock per
+    pinned CPU and second, the median base/head: whole sample 0.71/0.59 by process tree, 0.71/0.59
     by cgroup.'
   points:
   - label: whole sample
-    baseline: 3661.5
-    value: 6372.9
+    baseline: 3551.4
+    value: 8773.6
   seed: null
 optimization:
   category: data-processing
@@ -57,7 +58,7 @@ partner:
     control and an A/B comparison. All controls scored 1.000 and the comparisons averaged 1.190×
     geometrically. Firecrawl Local 0.1.1 collected 12 Python manual pages with cloud access disabled.
     On 3,041 mixed rows the current code reproduced the digests for clipping and split packing,
-    with map pipeline time ratios of 3.028× and 2.946×. See modal.json and firecrawl.json.
+    with map pipeline time ratios of 2.819× and 2.888×. See modal.json and firecrawl.json.
   url: https://github.com/sdivyanshu90/halo/tree/arrowflow-opt-hf/artifacts/arrowflow
   video: ''
 final_review: true
@@ -96,15 +97,18 @@ artifacts:
 agents:
 - name: Codex
   model: GPT-6
-notes: Shared implementation 27a6b5108cc16ba5af37e15336c674c4ff9bb7ff with a dedicated qwen3-4b-data-processing-cpu16
+notes: Shared implementation 9503652dd8c6902db6f282b9e8003f995ea325f5 with a dedicated qwen3-4b-data-processing-cpu16
   comparison in the Halo image. The machine has one RTX 6000 PRO. Preparation is CPU-only. The measured
   commit is a parent of this submission. Verify it with python projects/arrowflow/check_run.py.
-limitations: Offline raw-text preparation with the native Hugging Face backend. Training, chat rendering
-  and model quality were outside the experiment. Fork inheritance applies only to the eligible read-only
-  map. Standalone memory samples are descriptive.
+limitations: Offline raw-text preparation with the native Hugging Face backend. Dictionary encoding
+  applies only to recognized grammars. Testing for repetition can cost time on unique data. Training,
+  chat rendering and model quality were outside the experiment. Memory and local CPU samples are
+  descriptive.
 extra:
   model: "Qwen/Qwen3-4B-Instruct-2507"
   reference_row: "qwen3-4b-data-processing-cpu16"
-  measured_commit: "27a6b5108cc16ba5af37e15336c674c4ff9bb7ff"
+  measured_commit: "9503652dd8c6902db6f282b9e8003f995ea325f5"
   model_revision: "cdbee75f17c01a7cc42f958dc650907174af0554"
   public_run_record: "https://github.com/sdivyanshu90/halo/blob/arrowflow-opt-hf/artifacts/arrowflow/run.json"
+  single_cpu_study: "https://github.com/sdivyanshu90/halo/blob/arrowflow-opt-hf/artifacts/arrowflow/piece_study.json"
+  prior_reference: "https://github.com/sdivyanshu90/halo/blob/2fc31106709441b889e9c5376c4d785db9292322/artifacts/arrowflow/result.json"

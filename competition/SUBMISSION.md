@@ -2,21 +2,21 @@
 
 [Interactive results](https://huggingface.co/spaces/sdivyanshu90/arrowflow-halo) · [Benchmark evidence](../artifacts/arrowflow) · Branch `arrowflow-opt-hf`
 
-The Qwen/Qwen3-4B-Instruct-2507 preparation row rose from **3,661.5 to 6,372.9 input rows/s** on 16 pinned CPUs (1.7405×). Median launch-to-exit time fell from 42.05 to 30.60 seconds. This measures offline preparation. Training throughput and model quality are outside the test.
+The Qwen/Qwen3-4B-Instruct-2507 preparation row rose from **3,551.4 to 8,773.6 input rows/s** on 16 pinned CPUs (2.4704×). Median launch-to-exit time fell from 43.15 to 26.45 seconds. This measures offline preparation. Training throughput and model quality are outside the test.
 
-How much time goes into filtering documents we already encoded? Qwen’s filter took 4.34 seconds on its own. Checking Arrow offsets and the first mask entry brought that median down to 0.42 seconds.
+How much time goes into filtering documents we already encoded? Qwen’s filter took 4.46 seconds on its own. Checking Arrow offsets and the first mask entry brought that median down to 0.41 seconds.
 
 ## Implementation
 
-Within eligible native HF text maps, encode up to 32 independent documents together without computing character offsets. Preserve the existing EOS, rejection and truncation rules. Build int32 ID and int8 mask lists over shared Arrow offsets. A raw row is all live or a rejection sentinel, so the first mask entry suffices after checking length. Custom tokenizers and incompatible schemas keep the scalar path.
+Inside one batch of up to 1,024 documents, split at isolated spaces only for supported byte-pair grammars. Keep spaces on the right. Arrow dictionary encoding groups identical input fragments. The native tokenizer processes the keys and a gather restores order. Each batch starts fresh. Unsupported grammars or too few repeats use whole documents. Testing for repetition can slow unique text.
 
-On fork, pass the scoped read-only callable by inheritance instead of repeatedly copying an encoder into its own workers. Spawn and forkserver retain serialization. The original map identity determines the fingerprint. There is no prepared-output reuse between launches.
+Apply Halo’s EOS, rejection and truncation rules per document. Token and mask lists share offsets. The length and first mask entry determine validity for raw text. Forked workers inherit the scoped read-only encoder. Spawn and forkserver retain serialization. Custom hooks and incompatible schemas keep the scalar path.
 
 ## Evidence
 
-One stock and one candidate warm-up preceded four interleaved measured launches per side. The pinned 100,000-row FineWeb-Edu sample yielded 90,590,358 packed tokens across 22,199 rows. All ten launches matched in content and batch digests. Two independent standalone runs matched those batch digests. The Qwen2Tokenizer screen also matched 1,716 scalar results.
+One stock and one candidate warm-up preceded four interleaved measured launches per side. The pinned 100,000-row FineWeb-Edu sample yielded 90,590,358 packed tokens across 22,199 rows. All ten launches matched in content and batch digests. Two independent standalone runs matched those batch digests. The Qwen2Tokenizer screen also matched 4,524 scalar results.
 
-The same team patch serves seven model tracks. Each has a separate official measurement. We reuse Halo’s coordination and packing, HF Datasets and Tokenizers, NumPy and Arrow. The implementation commit `27a6b5108cc16ba5af37e15336c674c4ff9bb7ff` is a parent of this submission.
+The [prior batch implementation](https://github.com/sdivyanshu90/halo/blob/2fc31106709441b889e9c5376c4d785db9292322/artifacts/arrowflow/result.json) measured 1.741× separately. A [single-CPU study](../artifacts/arrowflow/piece_study.json) isolates dictionary selection. The same team patch serves seven tracks with separate measurements. We reuse Halo’s coordination and packing, HF Datasets and Tokenizers, NumPy and Arrow. Commit `9503652dd8c6902db6f282b9e8003f995ea325f5` is a parent of this submission.
 
 ## Partner evidence
 
