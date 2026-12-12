@@ -91,7 +91,10 @@ def disconnected(tile):
 
 def report(record, controls=True):
     part = record["split"]
-    graphs = [g for seed in flow.SEEDS[part] for g in flow.maps(part, seed, record["worlds"])]
+    seeds = record.get("fresh_seeds", flow.SEEDS[part])
+    if "fresh_seeds" in record:
+        flow.check_fresh(seeds)
+    graphs = [g for seed in seeds for g in flow.maps(part, seed, record["worlds"])]
     cases = [r for g in graphs for r in g["cases"]]
     truth = {r["id"]: r["answer"] for r in cases}
     arms = {}
@@ -109,8 +112,7 @@ def report(record, controls=True):
     reports = {arm: assess(graphs, predictions) for arm, predictions in arms.items()}
     for arm, predictions in arms.items():
         reports[arm]["cohorts"] = {
-            str(seed): assess([g for g in graphs if g["seed"] == seed], predictions)["counts"]
-            for seed in flow.SEEDS[part]
+            str(seed): assess([g for g in graphs if g["seed"] == seed], predictions)["counts"] for seed in seeds
         }
     return reports
 

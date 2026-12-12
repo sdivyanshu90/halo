@@ -3,8 +3,8 @@
 import unittest
 from collections import Counter
 
-from flow import SEEDS, certificate, edges, maps, split, verify
-from flow_report import assess
+from flow import SEEDS, certificate, check_fresh, edges, maps, split, verify
+from flow_report import assess, report
 
 
 def closure(contacts, labels):
@@ -21,6 +21,24 @@ def closure(contacts, labels):
 
 
 class DirectedCases(unittest.TestCase):
+    def test_fresh_seeds(self):
+        for bad in ([], [73, 94], [9, 9], SEEDS["paired"]):
+            with self.assertRaises(ValueError):
+                check_fresh(bad)
+        rows = split("challenge", 81727, 8)
+        outputs = [{"id": r["id"], "expected": r["answer"], "predicted": r["answer"]} for r in rows]
+        record = {
+            "base": outputs,
+            "adapter": outputs,
+            "control": "normal",
+            "split": "challenge",
+            "fresh_seeds": [81727],
+            "worlds": 8,
+        }
+        self.assertEqual(report(record, controls=False)["base"]["counts"]["valid"], 16)
+        with self.assertRaises(ValueError):
+            report({**record, "base": outputs[:-1]}, controls=False)
+
     def test_certificates(self):
         links = {("S", "G"), ("G", "T"), ("S", "U1")}
         cut = certificate(links)

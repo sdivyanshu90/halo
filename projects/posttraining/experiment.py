@@ -136,7 +136,11 @@ def main():
     parser.add_argument("--adapter", help="Evaluate a saved adapter instead of training")
     parser.add_argument("--adapter-revision")
     parser.add_argument("--vision-control", choices=["normal", "swapped", "blank"], default="normal")
+    parser.add_argument("--retention", action="store_true", help="Run a separate general skill check on both arms")
+    parser.add_argument("--fresh-seeds", type=int, nargs="+", help="New independent test or challenge seeds")
     args = parser.parse_args()
+    if args.fresh_seeds and (args.suite != "flow" or args.split not in ("test", "challenge") or not args.adapter):
+        parser.error("provide a frozen connector adapter and choose test or challenge for new seeds")
     family = args.family
     if args.split in ("field", "paired") and args.suite != "flow":
         parser.error("the alternate renderers need --suite flow")
@@ -171,7 +175,10 @@ def main():
         choices = "ABCD"
         project = getattr(benchmark, "decision", None)
         train = benchmark.split("train", 73, args.train_worlds)
-        test = [r for seed in benchmark.SEEDS[args.split] for r in benchmark.split(args.split, seed, args.worlds)]
+        seeds = args.fresh_seeds or benchmark.SEEDS[args.split]
+        if args.fresh_seeds:
+            benchmark.check_fresh(seeds)
+        test = [r for seed in seeds for r in benchmark.split(args.split, seed, args.worlds)]
 
         def key(row):
             return (
@@ -304,7 +311,13 @@ def main():
                 ["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"], text=True
             ).strip(),
         }
+        if args.fresh_seeds:
+            record["fresh_seeds"] = args.fresh_seeds
         (out / "result.json").write_text(json.dumps(record, indent=2))
+        if args.retention:
+            import retention  # noqa: PLC0415 - optional offline control
+
+            retention.run(self.model, self.processing_class, out / "retention.json")
         if args.suite == "flow":
             reports = importlib.import_module("flow_report").report(record, controls=False)
             for arm, measured in reports.items():

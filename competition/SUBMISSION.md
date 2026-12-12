@@ -1,26 +1,28 @@
 # VisualDelta
 
-Team lead @sdivyanshu90. Track `ft-meta`. Public branch `visualdelta-muse`. Model ID `meta-models/Muse-Glimmer-30B`.
+Team lead @sdivyanshu90. Branch `visualdelta-muse`. Track `ft-meta`. Model `meta-models/Muse-Glimmer-30B`.
 
-A workflow can keep its approval box while gaining a path around it. VisualDelta sees two diagrams and locates both gaps in the requested one. If the gaps occupy the same lane, the other lane bypasses approval. Code converts the predicted gap locations into that decision. Every layout appears with all four placements, so neither a single pixel nor total ink predicts the route.
+A process owner wants to know whether a required review can be skipped. A correct yes or no can hide a misread arrow. We require a route that avoids the gate, or a set that contains the start, excludes the destination and has no outgoing edge after the gate is removed. The checker uses the source graph only after prediction.
 
-Halo 1.3.1 trained rank-16 LoRA on Muse Glimmer 30B for 600 steps using 320 questions and seed 73. In a separate H200 run, three test cohorts gave 108/192 correct decisions for the base and 191/192 for the adapter. Exact gap placement rose from 57/192 to 190/192. The adapter got both views right in 95/96 pairs. Blank images reduced accuracy to 96/192. After a swap, all 192 gap predictions matched the new view.
+Halo 1.3.1 trained rank-16 LoRA in the vision and language attention layers. The pool contains 768 single connectors. The 744 steps used seed 73, batch size one and learning rate 0.0001. The six evaluation cohorts contain 48 edits, each with two drawings. Thirty-six edits reverse the decision. Twelve preserve it.
+
+On one H200, the base and adapter produced 36/96 and 94/96 valid proofs. Both drawings passed in 8/48 and 47/48 pairs. Decision accuracy was 60/96 and 95/96. Both models use the same blank-band check before graph search. Removing it yields 35/96 and 89/96 valid proofs. Nearest-neighbor retrieval gives 61/96. Blank inputs give 8/96 for each model. A further 48 dark diagrams with three new seeds gave 20 and 43 valid proofs.
 
 ## Reproduce
 
 ```bash
-python projects/posttraining/experiment.py muse --suite v2 --split test --steps 600 --train-worlds 160 --worlds 32 --out "$(mktemp -d)" --adapter sdivyanshu90/visualdelta-muse-adapter --adapter-revision 535dad268dc8262e75bc08405e9448483aec7a35
+python projects/posttraining/experiment.py muse --suite flow --steps 744 --train-worlds 768 --worlds 8 --split paired --out "$(mktemp -d)" --adapter sdivyanshu90/visualdelta-muse-adapter --adapter-revision 90e65e079d001e3756c8a4541742e9bcdfaa46dc
+python projects/posttraining/experiment.py muse --suite flow --steps 744 --train-worlds 768 --worlds 8 --split dev --out "$(mktemp -d)"
+python projects/posttraining/flow_report.py projects/posttraining/evidence/muse/flow/connectors.json
 ```
 
-Hugging Face Jobs supplied H200 compute. This work uses Meta Muse Glimmer, White Circle Halo, Transformers, PEFT and Pillow. The diagrams follow a fixed topology. A line-continuity check solves this grammar. [Predictions and controls](../projects/posttraining/evidence/muse/v2)
+## Limits and platforms
 
-[Writeup](https://huggingface.co/spaces/sdivyanshu90/visualdelta-muse-halo) · [Adapter](https://huggingface.co/sdivyanshu90/visualdelta-muse-adapter/tree/535dad268dc8262e75bc08405e9448483aec7a35) · [Data](https://huggingface.co/datasets/sdivyanshu90/visualdelta-muse-cases/tree/0608ff9e07b244f8659ae65272d4527f78eaa214) · [X post](https://x.com/divsha22/status/2130864378962690086)
+The same reversed arrow spoiled two proofs on a dark drawing pair. Synthetic two-row diagrams have supplied node centers. Real process maps may require text recognition, node detection or unfamiliar symbols. The small general check went from 55/64 to 57/64 with a one-question decline in math.
 
-[Run record](../projects/posttraining/evidence/muse/v2/run.json)
+Hugging Face Jobs supplied H200 GPUs. Hugging Face hosts the public materials. This project uses White Circle Halo, Meta Muse Glimmer, Transformers, PEFT, Pillow and NumPy. The [original two-lane comparison](../projects/posttraining/evidence/muse/v2/run.json) remains available.
 
-## Development comparison
-
-Trace directed process maps and verify every predicted path or closed cut. The measurements above describe the published starting point.
+[Writeup](https://huggingface.co/spaces/sdivyanshu90/visualdelta-muse-halo) · [Weights](https://huggingface.co/sdivyanshu90/visualdelta-muse-adapter/tree/90e65e079d001e3756c8a4541742e9bcdfaa46dc) · [Dataset](https://huggingface.co/datasets/sdivyanshu90/visualdelta-muse-cases/tree/cfd47c5dbef1ab3ea3e150d665c07425912bf29c) · [Public post](https://x.com/divsha22/status/2130864378962690086) · [Run record](../projects/posttraining/evidence/muse/flow/run.json)
 
 ## Acknowledgment
 

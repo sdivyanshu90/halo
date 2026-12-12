@@ -33,6 +33,12 @@ PROMPT = (
 TILE = (256, 112)
 
 
+def check_fresh(seeds):
+    fixed = {s for values in SEEDS.values() for s in values}
+    if not seeds or len(set(seeds)) != len(seeds) or set(seeds) & fixed:
+        raise ValueError("fresh seeds must be unique and different from every published split")
+
+
 def arcs(label):
     return {"A": [(0, 1)], "B": [(1, 0)], "C": [(0, 1), (1, 0)], "D": []}[label]
 
