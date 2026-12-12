@@ -12,11 +12,11 @@ On the official CPU row with 16 pinned CPUs on one H100 host, throughput rose fr
 python scripts/benchmarks/reference/compare.py measure gemma4-26b-a4b-data-processing-cpu16
 ```
 
-The measured implementation is shared with our published ArrowFlow Hugging Face optimization entry. This entry independently measures the partner-family workload. Third-party components include White Circle Halo, Hugging Face Datasets, Transformers and Tokenizers, Apache Arrow, FineWeb-Edu and the partner tokenizer.
+This branch uses the same implementation as the [ArrowFlow Hugging Face entry](https://github.com/sdivyanshu90/halo/tree/arrowflow-opt-hf). We measured the family tokenizer on its own reference row. Third-party components include White Circle Halo, Hugging Face Datasets, Transformers and Tokenizers, Apache Arrow, FineWeb-Edu and the partner tokenizer.
 
 ## Platforms used
 
-Modal provided one H100 host, 16 requested CPU cores and 64 GiB memory. Each comparison used one discarded warm-up and three measured launches per side. The workload runs on the CPUs. [Modal run](https://modal.com/apps/divyanshu74-80/main/ap-ZqINRT7I8Y7E3Rq59wGvr6). [Public writeup](https://huggingface.co/spaces/sdivyanshu90/arrowflow-gemma-halo).
+Modal provided one H100 host, 16 requested CPU cores and 64 GiB memory. Each comparison used one discarded warm-up and three measured launches per side. The workload runs on the CPUs. [Public writeup](https://huggingface.co/spaces/sdivyanshu90/arrowflow-gemma-halo).
 
 ## Limitations
 
