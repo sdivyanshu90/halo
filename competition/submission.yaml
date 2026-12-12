@@ -3,13 +3,15 @@ track: ft-gemma
 partner_tracks:
 - white-circle
 title: 'EffectLedger: recovering an uncertain purchase with Gemma'
-description: A 270M-parameter Gemma model chooses whether to check status, retry a
-  deduplicated purchase, or escalate after a timeout. We trained 368,640 query and
-  value LoRA parameters with Halo on 96 procedurally labeled examples.
-base_commit: b33183caa566f75af85d7d9d71b53f28ac91bd47
+description: A 270M-parameter Gemma model chooses whether to check status, retry a deduplicated
+  purchase, or escalate after a timeout. We trained 368,640 query and value LoRA parameters with
+  Halo on 96 procedurally labeled examples.
+base_commit: "b33183caa566f75af85d7d9d71b53f28ac91bd47"
 run:
-  command: python -m projects.track_pilots.reproduce_recovery eval "$(mktemp -d)/results"
-    --adapter "${MODEL:-sdivyanshu90/effectledger-gemma-270m}"
+  command: python -c 'from huggingface_hub import snapshot_download as d; import subprocess,sys,tempfile;
+    p=d("sdivyanshu90/effectledger-recovery-data",repo_type="dataset",revision="4036aeb6469c77a3f4860b3222397b07933ebcd0",allow_patterns=["runner/**"],local_dir=tempfile.mkdtemp(),token=False)+"/runner";
+    out=tempfile.mkdtemp(); [subprocess.run([sys.executable,"-m","projects.track_pilots.reproduce_recovery","eval",out+"/"+arm,"--adapter",model],cwd=p,check=True)
+    for arm,model in [("base","base"),("adapter","sdivyanshu90/effectledger-gemma-270m")]]'
   config: projects/track_pilots/evidence/compact-gemma/train.yaml
   gpus: 1
   hardware: H100
@@ -21,11 +23,10 @@ result:
   value: 85.1852
   repeats: 3
   seed: 73
-  conditions: The held-out set has 36 cases across six purchase groups, each with
-    six contract variants. On one H100, the base produced 0/108 exact actions across
-    three seeds. The reloaded adapter produced 92/108 (85.19%). Accepting any response
-    with the correct action as its only action keyword gave 29/108 for the base and
-    92/108 for the adapter.
+  conditions: The held-out set has 36 cases across six purchase groups, each with six contract variants.
+    On one H100, the base produced 0/108 exact actions across three seeds. The reloaded adapter
+    produced 92/108 (85.19%). Accepting any response with the correct action as its only action
+    keyword gave 29/108 for the base and 92/108 for the adapter.
   points:
   - label: seed 73
     baseline: 0.0
@@ -49,25 +50,24 @@ finetune:
   dataset: https://huggingface.co/datasets/sdivyanshu90/effectledger-recovery-data
   dataset_code: projects/track_pilots/compact_recovery.py
   generated_with: []
-  eval_command: python -m projects.track_pilots.reproduce_recovery eval "$(mktemp
-    -d)/results" --adapter "${MODEL:-sdivyanshu90/effectledger-gemma-270m}"
+  eval_command: python -m projects.track_pilots.reproduce_recovery eval "$(mktemp -d)/results" --adapter
+    "${MODEL:-sdivyanshu90/effectledger-gemma-270m}"
   eval_data: https://huggingface.co/datasets/sdivyanshu90/effectledger-recovery-data/blob/main/test.jsonl
-  post: "https://x.com/divsha22/status/2130844436636823816"
+  post: https://x.com/divsha22/status/2130844436636823816
 partner:
-  used: One Modal H100 trained 48 optimizer steps and evaluated base and adapter with
-    three seeds. The measured function interval for training and evaluation was 127
-    seconds. A separate local RTX 3050 development run reached 86/108 exact answers.
-    Hugging Face hosts the base, adapter, training data and public writeup. White
-    Circle scored 23 distinct generated decisions and two controls under a request-scoped
-    policy. The live rewards were reused for repeated actions in 40 completions. A
-    separate Modal H100 ran two 12-step Halo GRPO updates and six evaluations in 201
-    seconds. Both updates started from identical supervised weights and saw identical
-    sampled completions. Only the reward source changed. White Circle provided the
-    81 retained trajectory grades and 54 preliminary grades excluded from training.
-    OpenRouter generated reader training language with GPT-4o-mini and independent
-    evaluation wording with Gemma 3 27B. A local RTX 3050 trained both adapters. A
-    separate Modal H100 reproduced every final and control action from the local run
-    across 944 cases.
+  used: One Modal H100 trained 48 optimizer steps and evaluated base and adapter with three seeds.
+    The measured function interval for training and evaluation was 127 seconds. A separate local
+    RTX 3050 development run reached 86/108 exact answers. Hugging Face hosts the base, adapter,
+    training data and public writeup. White Circle scored 23 distinct generated decisions and two
+    controls under a request-scoped policy. The live rewards were reused for repeated actions in
+    40 completions. A separate Modal H100 ran two 12-step Halo GRPO updates and six evaluations
+    in 201 seconds. Both updates started from identical supervised weights and saw identical sampled
+    completions. Only the reward source changed. White Circle provided the 81 retained trajectory
+    grades and 54 preliminary grades excluded from training. OpenRouter generated reader training
+    language with GPT-4o-mini and independent evaluation wording with Gemma 3 27B. A local RTX 3050
+    trained both adapters. A separate Modal H100 reproduced every final and control action from
+    the local run across 944 cases. Hugging Face Jobs provided an RTX PRO 6000 for the independent
+    signed-out replay.
   url: https://huggingface.co/spaces/sdivyanshu90/effectledger-gemma-halo
   video: ''
 final_review: true
@@ -76,22 +76,29 @@ builds_on:
 - White Circle Halo
 - google/gemma-3-270m-it
 - Hugging Face Transformers and PEFT
+- daniel-dona/gemma-3-270m-it (public snapshot verified against Google file hashes)
+- DeBERTa reader and White Circle trajectory grading for the separate recovery agent
 writeup: https://huggingface.co/spaces/sdivyanshu90/effectledger-gemma-halo
 artifacts:
 - projects/track_pilots/evidence/compact-gemma
 - projects/track_pilots/evidence/whitecircle-grpo
 - projects/track_pilots/evidence/whitecircle-repair
+- projects/track_pilots/evidence/anonymous-replay
 agents:
 - name: Codex
   model: GPT-6
-notes: One Modal H100 trained 48 optimizer steps and evaluated base and adapter with
-  three seeds. The measured function interval for training and evaluation was 127
-  seconds. A separate local RTX 3050 development run reached 86/108 exact answers.
-  Hugging Face hosts the base, adapter, training data and public writeup.
-limitations: All cases use one policy and synthetic contracts. A deterministic implementation
-  of the stated rule solves every case. The adapter got 54/54 lookup decisions, 14/18
-  retry decisions and 24/36 escalation decisions right. These decisions were evaluated
-  offline. They do not establish safe deployment for real purchases.
+notes: One Modal H100 trained 48 optimizer steps and evaluated base and adapter with three seeds.
+  The measured function interval for training and evaluation was 127 seconds. A separate local RTX
+  3050 development run reached 86/108 exact answers. Hugging Face hosts the base, adapter, training
+  data and public writeup. The signed-out runner checks all nine Gemma inputs against hashes of
+  the original Google revision. The RTX PRO 6000 replay scored 0/108 for the base and 90/108 for
+  the adapter. A separate recovery system scored 930/944, with 14 incorrect retries. A dispatcher
+  using extra service metadata reached 944/944. In the initial GRPO comparison the White Circle
+  and rule updates scored 38/108 and 70/108.
+limitations: All cases use one policy and synthetic contracts. A deterministic implementation of
+  the stated rule solves every case. The adapter got 54/54 lookup decisions, 14/18 retry decisions
+  and 24/36 escalation decisions right. These decisions were evaluated offline. They do not establish
+  safe deployment for real purchases.
 extra:
   model: "google/gemma-3-270m-it"
   training_seed: "73"
@@ -100,3 +107,6 @@ extra:
   white_circle_repair_checkpoint: "https://huggingface.co/sdivyanshu90/effectledger-gemma-recovery-v2/tree/a2370245543068b645a60d0510f4f4c6c8cb8af3"
   white_circle_repair_results: "projects/track_pilots/evidence/whitecircle-repair/results.json"
   white_circle_repair_entry: "projects/track_pilots/recovery_state_agent.py"
+  public_replica: "https://huggingface.co/daniel-dona/gemma-3-270m-it/tree/99073d6b6edb0e298d163f964ec2b9d970b3408d"
+  independent_replay: "6b1cfd5a83f78225c4a06ae6"
+  public_run_record: "https://github.com/sdivyanshu90/halo/blob/effectledger-ft-gemma/projects/track_pilots/evidence/anonymous-replay/summary.json"
