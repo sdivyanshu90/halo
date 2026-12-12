@@ -78,20 +78,25 @@ builds_on:
 - Hugging Face Transformers and PEFT
 - Pillow for synthetic workflow rendering
 - NumPy for raster checks and train-only reference models
+- Graphviz 14.1.2 with Cairo and DejaVu Sans for the transfer images https://graphviz.org/
 writeup: https://huggingface.co/spaces/sdivyanshu90/visualdelta-muse-halo
 artifacts:
 - projects/posttraining/evidence/muse/flow
 - projects/posttraining/evidence/muse/v2
+- projects/posttraining/evidence/screens
 agents:
 - name: Codex
   model: GPT-6
 notes: Halo 1.3.1 trained rank-16 vision and language LoRA for 744 optimizer steps on a 768-crop
   pool. The base and adapter scored 35/96 and 89/96 without the blank-band rule. With it they read
   678/936 and 934/936 connectors. Both models had 8/96 valid proofs with blank inputs. A shared
-  misread arrow broke both proofs in one pair.
+  misread arrow broke both proofs in one pair. The image-only reader matched all 1,680 crop placements.
+  Endpoint and train-calibrated width rules gave 38 and 66 proofs on the original 96 diagrams. On
+  96 separate Graphviz exports both geometry and the tuned model were perfect.
 limitations: Generated two-row diagrams use known node centers and one prescribed gate. The model
   does not locate nodes, read business requirements or validate a real workflow. The checker needs
-  the source graph. The 64-question general check is small.
+  the source graph. The 64-question general check is small. Screenshot recovery assumes templates.
+  The exports reuse 12 workflow designs and require a color legend and a filled grid.
 extra:
   model: "meta-models/Muse-Glimmer-30B"
   base_revision: "1297fd7dfeac4598948a5d15886968435c81c2b7"
@@ -101,3 +106,5 @@ extra:
   prior_run: "https://github.com/sdivyanshu90/halo/blob/e6974900a7fa69e67f2b20a379d636e31bb627c9/projects/posttraining/evidence/muse/v2/run.json"
   dataset_revision: "cfd47c5dbef1ab3ea3e150d665c07425912bf29c"
   public_run_record: "https://github.com/sdivyanshu90/halo/blob/visualdelta-muse/projects/posttraining/evidence/muse/flow/run.json"
+  screenshot_check: "https://github.com/sdivyanshu90/halo/blob/visualdelta-muse/projects/posttraining/evidence/screens/run.json"
+  screenshot_scores: "https://github.com/sdivyanshu90/halo/blob/visualdelta-muse/projects/posttraining/evidence/screens/scores.json"
