@@ -53,10 +53,8 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: Modal provided one H100 host, 16 requested CPU cores and 64 GiB memory. Each
-    comparison used one discarded warm-up and three measured launches per side. The
-    workload runs on the CPUs.
-  url: https://modal.com/apps/divyanshu74-80/main/ap-ZqINRT7I8Y7E3Rq59wGvr6
+  used: ''
+  url: ''
   video: ''
 final_review: true
 trajectories: []
@@ -73,7 +71,7 @@ artifacts:
 agents:
 - name: Codex
   model: GPT-6
-notes: "All seven ArrowFlow branches measure the same implementation on separate reference rows. Modal provided one H100 host, 16 requested CPU cores and 64 GiB memory. Each comparison used one discarded warm-up and three measured launches per side. The workload runs on the CPUs. The stock-versus-stock control scored 1.000. The original candidate.json and result.json have identical bytes."
+notes: "All seven ArrowFlow branches measure the same implementation on separate reference rows. Modal provided one H100 host, 16 requested CPU cores and 64 GiB memory. Each comparison used one discarded warm-up and three measured launches per side. The workload runs on the CPUs. The stock-versus-stock control scored 1.000. The original candidate.json and result.json have identical bytes. The regression test checks token IDs and end markers against literal values. It also changes a token without changing the count to check that the ordered digest detects the difference."
 limitations: This result covers the fixed CPU data-processing workload and tokenizer
   on this host. Training-step speed and trained model quality were outside this benchmark.
 extra:
