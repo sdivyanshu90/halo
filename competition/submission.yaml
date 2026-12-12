@@ -119,5 +119,6 @@ extra:
   controls: "https://github.com/sdivyanshu90/halo/blob/work/artifacts/contracts/controls.json"
   partner_scope: "Saved audits from step 216. Neither reviews nor corrections were training data\
     \ for the current model."
+  coverage_check: "https://github.com/sdivyanshu90/halo/blob/work/artifacts/contracts/coverage/reserved/scores.json"
   dataset_revision: "6d4ca0dc8ca249558c77a31f46e32d4bedcb6837"
   public_run_record: "https://github.com/sdivyanshu90/halo/blob/work/artifacts/contracts/run.json"

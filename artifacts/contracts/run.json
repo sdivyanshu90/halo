@@ -112,6 +112,36 @@
         51.55,
         386.25
       ]
+    },
+    "forks-probe": {
+      "job_id": "6b1d74a983f78225c4a18d1a",
+      "gpu": "rtx-pro-6000",
+      "image": "public.ecr.aws/whitecircle/halo@sha256:828187917641e74394a435d907de31fb69a8d3d579dc8cf974fc009e16f4040c",
+      "halo_commit": "b33183caa566f75af85d7d9d71b53f28ac91bd47",
+      "job_wall_seconds": 67.23,
+      "step_seconds": [
+        64.52
+      ]
+    },
+    "forks-extension": {
+      "job_id": "6b1d754a83f78225c4a18db4",
+      "gpu": "rtx-pro-6000",
+      "image": "public.ecr.aws/whitecircle/halo@sha256:828187917641e74394a435d907de31fb69a8d3d579dc8cf974fc009e16f4040c",
+      "halo_commit": "b33183caa566f75af85d7d9d71b53f28ac91bd47",
+      "job_wall_seconds": 87.62,
+      "step_seconds": [
+        85.04
+      ]
+    },
+    "forks-reserved": {
+      "job_id": "6b1d765b83f78225c4a18ece",
+      "gpu": "rtx-pro-6000",
+      "image": "public.ecr.aws/whitecircle/halo@sha256:828187917641e74394a435d907de31fb69a8d3d579dc8cf974fc009e16f4040c",
+      "halo_commit": "b33183caa566f75af85d7d9d71b53f28ac91bd47",
+      "job_wall_seconds": 77.86,
+      "step_seconds": [
+        75.14
+      ]
     }
   },
   "retention": {
@@ -181,7 +211,13 @@
     "unpaired_desk/adapter.jsonl": "dadee937a2f3affb5806c0c7dcb49436826b8190e7a8f7c5329f5c82a5a09f1c",
     "unpaired_desk/base.jsonl": "fe20cfc96237632d668dcef0b18ea67e7ed2fb96259071d019528bd67f96c50c",
     "unpaired_dev/adapter.jsonl": "86dac04e9824ca61b61319333b33fd4a80e44bcf4dc0d6d36aca8ee8a75fc788",
-    "unpaired_dev/base.jsonl": "129b41b5af6c29279b630c48cb87a2c36b6948c7f9518c94a9d7fb14ac3e4079"
+    "unpaired_dev/base.jsonl": "129b41b5af6c29279b630c48cb87a2c36b6948c7f9518c94a9d7fb14ac3e4079",
+    "coverage/extension/base.jsonl": "ef16da18f603f333651e3ce4f3a12aea97842bbe7ad0a979099f444cda1be1ff",
+    "coverage/extension/adapter.jsonl": "110f14d62f29173bb9529965af9f48e41bbc34900170a0bcf1f2831a17a3197d",
+    "coverage/extension/scores.json": "c534496e8f804a31a4c12a6cec79b2be1b401c94f1ebbe6e77e288a817bf881b",
+    "coverage/reserved/base.jsonl": "27154d1e66f500c711ccf7ca6e9fa2275bfe3fedb9c42363d1529b545e199204",
+    "coverage/reserved/adapter.jsonl": "0b257e685c277a3ce13bb398adbd5efea59909478bbd46075fb6a291f583f341",
+    "coverage/reserved/scores.json": "9c63201fbc7a10b8fe05b4c7df87bda9f96ab3ac0d23da07dc517281ab35cd3e"
   },
   "scores": {
     "dev": {
@@ -9564,5 +9600,33 @@
     "inputs/previous.jsonl": "ef0fa0617fb8801b8a9c70da9f243cf6ae8d5569bd50cdcf4ce4524dd9e8d01c",
     "inputs/shadow.jsonl": "c5258e4ac06fb95df71b9ab236783a3a48d7f7fd68a174939f0a93c4d954973d",
     "inputs/shadow_hints.jsonl": "7e82acc8c4c6b295326371dbb2a9c73bbfe183947aff681830fe1816e991e880"
+  },
+  "coverage": {
+    "purpose": "Supplementary comparison. Three requests remain the primary score.",
+    "script": "specwitness/coverage_run.py",
+    "scorer": "specwitness/coverage_check.py",
+    "roles": {
+      "field": "Original 288 field cases with mutated programs",
+      "fresh": "New wording and seeds. Used for testing alternative selectors.",
+      "reserved": "New groups from three unused seeds with the same rewritten exception style."
+    },
+    "rounds": {
+      "forks-probe": {
+        "prompts": "2d7a99068f9e877c014bfb1e44456876e8313718b1878e60a08698e0b5a15744",
+        "cases": "288 from field plus 288 with new seeds and rewrites",
+        "rule": "Keep the original three answers, add the opposite singleton. Both repeated expectations must agree. Any conflict, malformed answer or false report is a failure. Score the two deletion sites, unaltered candidates, and an ordinary wrong result away from equality. Include simple single-sentence lookup with same first answers as control. Identical weights and scorer across comparisons."
+      },
+      "forks-extension": {
+        "prompts": "857c817f0beac9fe1d5f779f0b901936164306ebd942d9db18ad99ac2dcc76d5",
+        "rule": "An exploratory second triple with the opposite flag and totals one above and one below. No change to the original three. Count any false assertion on a reported bug or invalid prediction as a failure. Use the same four candidate families."
+      },
+      "forks-reserved": {
+        "prompts": "92766d102ebdbe8a5dae81c1215c0c7ce3edef6b27acf687ce7a4350a926a6c3",
+        "rule": "288 untouched new seeds, same alternate wording. Compare direct six with lookup then test both sides if no report. The latter uses one second triple or majority across three cyclic orders. Any contradiction on the singleton, invalid answer, tie or false report fails. Check one-sided narrow changes separately. All results are supplementary, keep original primary."
+      }
+    },
+    "identical_first_288": true,
+    "identical_first_1152": true,
+    "conflicts": "Every disagreement that stops a review counts as a failed case. All alternative calls actually ran. The count of calls under each route is a simulation."
   }
 }

@@ -8,7 +8,7 @@ A correct change on one reading of a business rule can be a bug on another. We h
 
 Each of 216 panels has four policies, one matching the program. Correct code must receive no reports. Broken code needs at least one true report and no false ones. Malformed answers fail. On nine fresh case seeds, clean verdicts rose from 296 to 851 out of 864 and false accusations fell from 163 to four out of 216. The adapter got all three expectations right in 847 cases. It handled every policy in 206 panels, up from six. On four additional handoff notices it scored 246/288, up from 62.
 
-We chose the recipe without comparison hints after the first 864-case study. The reported confirmation uses new seeds. Both arms still receive arithmetic totals. Synthetic rules and targeted probes limit the result. Removing an untested exception left 72 of 288 regressions undetected. A single numeric replacement solved our earlier bounded benchmark, which prompted this redesign.
+We chose the recipe without comparison hints after the first 864-case study. The reported confirmation uses new seeds. Both arms still receive arithmetic totals. Our three probes missed 72 of 288 deleted exceptions. An extra singleton request caught all 72. A sentence lookup matched that gain. Neither caught reversed comparisons. On [three more seeds](../artifacts/contracts/coverage/reserved/scores.json), checking both sides in three orders caught 276/288 reversals and 275/288 one-sided defects. False alarms on the original programs stayed at 3/72.
 
 ## Reproduce
 
@@ -17,6 +17,7 @@ From the repository root in the official Halo 1.3.0 Blackwell image, on one RTX 
 ```bash
 python -m specwitness.dispatch --steps 576 --train-groups 576 --rate 0.00010 --varied --split confirm --groups 24 --out "$(mktemp -d)" --adapter sdivyanshu90/specwitness-halo --revision 619dbdbfbcf807bdbdb533349c9502f4dd3bd1ed
 python -m specwitness.panel_check artifacts/contracts/confirm
+python -m specwitness.coverage_check artifacts/contracts/coverage/reserved --reserved
 python -m specwitness.check_review
 ```
 
