@@ -1,27 +1,30 @@
 # EffectLedger
 
-Team lead @sdivyanshu90. Public branch `effectledger-ft-gemma`. Primary track `ft-gemma`. Partner track `white-circle`. Model ID `google/gemma-3-270m-it`.
+Team lead @sdivyanshu90. Branch `effectledger-ft-gemma`. Primary `ft-gemma`. Partner `white-circle`. Model `google/gemma-4-E4B-it`.
 
-After a purchase times out, should a client check status, retry with the same key or escalate? Halo trained a Gemma 3 270M adapter on 96 synthetic demonstrations. Across 36 held-out cases and seeds 73, 193 and 911, exact JSON actions rose from 0/108 to 92/108 on a Modal H100. The adapter chose 54/54 lookups, 14/18 retries and 24/36 escalations correctly. The signed-out RTX PRO 6000 replay scored 0/108 and 90/108.
+A purchase times out. Check status first if possible. Otherwise, retry with the same key only when the merchant suppresses duplicates and the key remains valid. Escalate in every other case. Exactly at expiry is too late.
+
+White Circle reviewed three possible decisions on each of 27 simulated incidents. We grouped the 81 votes by lookup availability, duplicate protection and validity. The winning choices labeled 2,304 generated incidents. A separate rule evaluated the test answers. Halo 1.3.0 trained rank-16 LoRA with seed 73, batch size four, learning rate 0.00008 and 576 supervised steps.
+
+## Measurement
+
+One RTX PRO 6000 ran both models. Each chose among three actions at the first token that distinguished them. Accuracy rose from 416/576 to 572/576. Across 48 panels varying all three conditions, complete panels rose from 0 to 46. Allowing Markdown fences in independently generated JSON gave 420/576 and 572/576. Removing the client's explicit expiry flag caused 28 risky retries after tuning. The adapter scored 431/432 with new wording, including one risky retry, and 424/432 on support tickets.
 
 ## Reproduce
 
-Run in Halo 1.3.0. The loader verifies nine files against the original Google revision before use.
-
 ```bash
-python -m projects.track_pilots.reproduce_recovery eval "$(mktemp -d)/base"
-python -m projects.track_pilots.reproduce_recovery eval "$(mktemp -d)/adapter" --adapter sdivyanshu90/effectledger-gemma-270m
+python -m projects.track_pilots.lease_experiment --gemma4 e4b --steps 576 --train-groups 192 --contrast --expanded --rate 0.00008 --controls --split test --groups 16 --out "$(mktemp -d)" --adapter sdivyanshu90/effectledger-gemma4-e4b --revision 9a3944938bf4e8554ca0ecec3b23a222cf4bf8c0
+python -m projects.track_pilots.lease_experiment --gemma4 e4b --steps 576 --train-groups 192 --contrast --expanded --rate 0.00008 --controls --split dev --groups 6 --out "$(mktemp -d)"
+python -m projects.track_pilots.lease_report projects/track_pilots/evidence/expiry/test
 ```
 
 ## Platforms used
 
-White Circle graded 23 distinct actions plus two controls in the first reward study. The resulting GRPO update scored 38/108, compared with 70/108 using the rule reward. The supervised model remains the primary entry.
+Hugging Face Jobs ran both models and two offline Halo GRPO controls. Grading by approval rate gave 176/288 correct development actions and grading only the winning action gave 180/288. The supervised adapter got 284/288 after more training. This comparison cannot isolate the training algorithm. Earlier work with Gemma 3, Modal and OpenRouter is [archived](../projects/track_pilots/evidence/whitecircle-repair).
 
-A separate recovery system used 81 White Circle trajectory grades and wording from OpenRouter. A Modal H100 reproduced 930/944 correct recommendations with 14 incorrect retries. A dispatcher with extra service metadata reached 944/944. A deterministic rule solves the supervised task. These synthetic results do not establish deployment safety.
+All purchases are simulated. A rule solves the task with structured inputs. Never rely on an earlier clock reading at dispatch.
 
-This work uses White Circle Halo, Google Gemma, the daniel-dona/gemma-3-270m-it snapshot, Transformers and PEFT. Hugging Face hosts the [writeup](https://huggingface.co/spaces/sdivyanshu90/effectledger-gemma-halo), [model](https://huggingface.co/sdivyanshu90/effectledger-gemma-270m) and [data](https://huggingface.co/datasets/sdivyanshu90/effectledger-recovery-data). [Evidence](../projects/track_pilots/evidence)
-
-[Run record](../projects/track_pilots/evidence/anonymous-replay/summary.json)
+[Writeup](https://huggingface.co/spaces/sdivyanshu90/effectledger-gemma-halo) · [Weights](https://huggingface.co/sdivyanshu90/effectledger-gemma4-e4b/tree/9a3944938bf4e8554ca0ecec3b23a222cf4bf8c0) · [Dataset](https://huggingface.co/datasets/sdivyanshu90/effectledger-recovery-data/tree/d6cc3cfff83d009a41c538fd3e4334dc7c01b814) · [Public post](https://x.com/divsha22/status/2130844436636823816) · [Votes](../projects/track_pilots/lease_votes.json) · [Run record](../projects/track_pilots/evidence/expiry/run.json)
 
 ## Acknowledgment
 
