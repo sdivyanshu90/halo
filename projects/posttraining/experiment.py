@@ -130,14 +130,18 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--steps", type=int, default=72)
     parser.add_argument("--worlds", type=int, default=16)
-    parser.add_argument("--suite", choices=["original", "v2"], default="original")
-    parser.add_argument("--split", choices=["test", "dev", "challenge"], default="test")
+    parser.add_argument("--suite", choices=["original", "v2", "flow"], default="original")
+    parser.add_argument("--split", choices=["test", "dev", "challenge", "field", "paired"], default="test")
     parser.add_argument("--train-worlds", type=int, default=96)
     parser.add_argument("--adapter", help="Evaluate a saved adapter instead of training")
     parser.add_argument("--adapter-revision")
     parser.add_argument("--vision-control", choices=["normal", "swapped", "blank"], default="normal")
     args = parser.parse_args()
     family = args.family
+    if args.split in ("field", "paired") and args.suite != "flow":
+        parser.error("the alternate renderers need --suite flow")
+    if args.suite == "flow" and args.vision_control == "swapped":
+        parser.error("connector questions have only one image")
     out = args.out.resolve()
     out.mkdir(exist_ok=True, parents=True)
     local = Path(tempfile.mkdtemp())
@@ -153,8 +157,12 @@ def main():
         parser.error("Positive group and step counts are required")
     choices = CHOICES[family]
     project = None
-    if args.suite == "v2":
+    if args.suite in ("v2", "flow"):
         module = {"muse": "routes", "gpt": "invoices", "inkling": "transfer"}[family]
+        if args.suite == "flow":
+            if family != "muse":
+                parser.error("connector recognition requires Muse")
+            module = "flow"
         if not Path(__file__).with_name(module + ".py").exists():
             parser.error("Use the public branch for the selected model family")
         if family == "inkling" and (not args.adapter or args.split != "test"):
@@ -237,7 +245,7 @@ def main():
             attn_implementation="eager",
         )
     if family == "muse":
-        if args.suite == "v2":
+        if args.suite in ("v2", "flow"):
             cfg.update(learning_rate=0.0001, warmup_steps=25)
         cfg["images_field"] = "images"
         cfg["lora_target_modules"] = (
@@ -297,6 +305,11 @@ def main():
             ).strip(),
         }
         (out / "result.json").write_text(json.dumps(record, indent=2))
+        if args.suite == "flow":
+            reports = importlib.import_module("flow_report").report(record, controls=False)
+            for arm, measured in reports.items():
+                logging.info("PROOFS %s %s", arm, measured["counts"])
+            (out / "proofs.json").write_text(json.dumps(reports, indent=2))
         logging.info(
             "SCORES base=%d adapter=%d total=%d",
             sum(r["expected"] == r["predicted"] for r in base),

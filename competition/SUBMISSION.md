@@ -18,6 +18,10 @@ Hugging Face Jobs supplied H200 compute. This work uses Meta Muse Glimmer, White
 
 [Run record](../projects/posttraining/evidence/muse/v2/run.json)
 
+## Development comparison
+
+Trace directed process maps and verify every predicted path or closed cut. The measurements above describe the published starting point.
+
 ## Acknowledgment
 
 Rules read and accepted by @sdivyanshu90, 2026-12-05.

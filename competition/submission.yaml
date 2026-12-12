@@ -61,7 +61,7 @@ partner:
   used: ''
   url: ''
   video: ''
-final_review: true
+final_review: false
 trajectories: []
 builds_on:
 - White Circle Halo 1.3.1
