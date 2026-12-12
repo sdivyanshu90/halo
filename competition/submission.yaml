@@ -2,37 +2,40 @@ schema: 1
 track: ft-nemotron
 partner_tracks: []
 title: Rewind temporal evidence selection
-description: Post-train NVIDIA OpenReasoning-Nemotron-1.5B with Halo to judge whether
-  a price notice applies at a target date and was available by a knowledge cutoff.
-  Rank accepted notices by publication date.
-base_commit: b33183caa566f75af85d7d9d71b53f28ac91bd47
+description: Rewind reads the effective interval and publication date of each price notice. It admits
+  sources that apply on the target day and were already available at a cutoff. Code selects the
+  latest admitted notice or abstains.
+base_commit: "b33183caa566f75af85d7d9d71b53f28ac91bd47"
 run:
-  command: python projects/rewind/reproduce.py eval --out "$(mktemp -d)" --adapter-revision
-    cf49dcf937bb42519b3cf0855619c29eca08b920
+  command: python -c 'from huggingface_hub import snapshot_download as d; import subprocess,sys,tempfile;
+    p=d("sdivyanshu90/rewind-openreasoning-nemotron-1.5b",revision="7bd283b0414f6d8c853289d2a188957889da9059",local_dir=tempfile.mkdtemp(),token=False);
+    subprocess.run([sys.executable,p+"/reproduce.py","eval","--out",tempfile.mkdtemp(),"--adapter",p],check=True)'
   config: projects/rewind/ranker.yaml
   gpus: 1
   hardware: RTX 6000 PRO
   minutes: 2
 result:
-  metric: Paired synthetic notice selection accuracy
+  metric: Exact selection of the latest eligible notice or abstention
   unit: percent
-  baseline: 50.0
-  value: 100.0
+  baseline: 31.25
+  value: 99.73958333333333
   repeats: 3
-  seed: 4000
-  conditions: Three disjoint generation seeds (4000, 6000, 8000), 64 paired histories
-    each, 128 questions per cohort. Identical normalized comparisons and rank-by-date
-    policy for both models. Deterministic forced-choice NF4 inference.
+  seed: 73
+  conditions: The same job scored base and adapter across three separate synthetic cohorts, starting
+    at seeds 13000, 17000 and 19000. Each has 64 paired histories and 128 questions, with four notices
+    per question. Deterministic NF4 inference used batch size 32, signed day offsets, ISO dates
+    and the same ranking rule. Scores rose from 120/384 to 383/384. Both questions were correct
+    in 0/192 and 191/192 histories.
   points:
-  - label: Cohort 4000
-    baseline: 50.0
+  - label: Cohort 13000
+    baseline: 31.25
     value: 100.0
-  - label: Cohort 6000
-    baseline: 50.0
+  - label: Cohort 17000
+    baseline: 31.25
     value: 100.0
-  - label: Cohort 8000
-    baseline: 50.0
-    value: 100.0
+  - label: Cohort 19000
+    baseline: 31.25
+    value: 99.21875
 optimization:
   category: ''
   dataset: ''
@@ -40,21 +43,21 @@ optimization:
   dataset_reason: ''
   post: ''
 finetune:
-  checkpoint: https://huggingface.co/sdivyanshu90/rewind-openreasoning-nemotron-1.5b/tree/cf49dcf937bb42519b3cf0855619c29eca08b920
+  checkpoint: https://huggingface.co/sdivyanshu90/rewind-openreasoning-nemotron-1.5b/tree/7bd283b0414f6d8c853289d2a188957889da9059
   recipe: projects/rewind/ranker.yaml
   command: python projects/rewind/reproduce.py train --out "$(mktemp -d)"
   dataset: https://huggingface.co/datasets/sdivyanshu90/rewind-temporal-notices
-  dataset_code: projects/rewind/notice_ranker.py
+  dataset_code: projects/rewind/histories.py
   generated_with: []
   eval_command: python projects/rewind/reproduce.py eval --out "$(mktemp -d)" --adapter-revision
-    cf49dcf937bb42519b3cf0855619c29eca08b920
-  eval_data: https://huggingface.co/datasets/sdivyanshu90/rewind-temporal-notices/tree/188f68d6f1a567dc1bc680616a9e7636ea1cc922
-  post: ''
+    7bd283b0414f6d8c853289d2a188957889da9059
+  eval_data: https://huggingface.co/datasets/sdivyanshu90/rewind-temporal-notices/tree/063c577271877080d6574f0e33bf4a4d9efd0983
+  post: https://x.com/divsha22/status/2130863524893360511
 partner:
   used: ''
   url: ''
   video: ''
-final_review: false
+final_review: true
 trajectories: []
 builds_on:
 - White Circle Halo 1.3.0
@@ -62,15 +65,25 @@ builds_on:
 - Transformers, PEFT and bitsandbytes
 writeup: https://huggingface.co/spaces/sdivyanshu90/rewind-nemotron-halo
 artifacts:
-- projects/rewind/evidence
+- projects/rewind/evidence/v2
 agents:
 - name: Codex
   model: GPT-6
-notes: Native Halo SFT ran on an RTX 3050 Laptop GPU. A separate credential-free RTX
-  PRO 6000 job reproduced all 768 individual base and adapter predictions.
-limitations: Synthetic inputs and a finite set of normalized comparisons. Date normalization
-  and final ranking are deterministic. A complete deterministic rule is also perfect.
-  The direct-answer development adapter regressed from 12/48 to 9/48.
+notes: Halo 1.3.0 trained rank-8 LoRA on 768 distinct prompts for 288 steps, seed 73. No evaluation
+  prompt or signed offset triple appeared in training. Including one-day examples improved development
+  selection from 93/96 to 96/96. On the 1,536 test prompts the base and adapter made 408 and 1,535
+  correct eligibility decisions. Ignoring publication yielded 336/384 correct selections. Ignoring
+  effective dates yielded 120/384. The adapter missed the closing day in group 19015. The original
+  384/384 pilot used only 18 distinct training prompts and repeated all 13 test prompt forms. Its
+  results remain separate.
+limitations: Dates, day differences and ranking are deterministic inputs or calculations. A calendar
+  rule alone solves every case. These are synthetic four-notice histories with unique publication
+  dates. The measurement covers eligibility and document selection, with no parsing of unstructured
+  legal texts.
 extra:
   model: "nvidia/OpenReasoning-Nemotron-1.5B"
-  hardware_job: "https://huggingface.co/jobs/sdivyanshu90/6b1a0bf627757469b9713346"
+  hardware_job: "6b1d002e83f78225c4a07b78"
+  training_job: "6b1cff2283f78225c4a07601"
+  training_generation_seed: "23"
+  original_pilot: "https://github.com/sdivyanshu90/halo/tree/b6218a8924f23b6737bd31f71bb55a05f722e960/projects/rewind/evidence"
+  public_run_record: "https://github.com/sdivyanshu90/halo/blob/rewind-ft-nemotron/projects/rewind/evidence/v2/run.json"
