@@ -11,9 +11,10 @@ from transformers import PreTrainedTokenizerFast
 from halo.data.collators.packing import DataCollatorWithPacking
 from halo.data.pipeline.coordinated_map import coordinated_pack
 from halo.data.pipeline.rejected_rows import is_valid_example
-from halo.data.pipeline.text_rows import build_text_batch_processor, build_text_row_processor
+from halo.data.pipeline.text_rows import build_text_batch_processor, build_text_row_processor, supports_text_batches
 from halo.data.preprocessed.metadata import PreprocessingConfig
 from halo.data.preprocessed.tokenization import _raw_text_validity, tokenize_dataset
+from scripts.benchmarks.reference.preparation import digest_rows
 
 
 @pytest.mark.parametrize("truncate", [False, True])
@@ -33,13 +34,50 @@ def test_batch_matches_single_documents(truncate, append_eos):
         "truncate": truncate,
     }
     single = build_text_row_processor(**options)
+    assert supports_text_batches(tokenizer)
     batch = build_text_batch_processor(**options)
     for offset in range(0, len(texts), 32):
         values = texts[offset : offset + 32]
         expected = [single({"body": text}) for text in values]
         actual = batch({"body": values})
-        assert actual == {key: [row[key] for row in expected] for key in ("input_ids", "attention_mask")}
-    assert batch({"body": [None, ""]}) == {"input_ids": [[0], [0]], "attention_mask": [[0], [0]]}
+        assert actual.to_pylist() == expected
+        tokens, masks = (c.chunk(0) for c in actual.columns)
+        assert tokens.type == pa.list_(pa.int32()) and masks.type == pa.list_(pa.int8())
+        assert tokens.buffers()[1].address == masks.buffers()[1].address
+        assert _raw_text_validity(actual) == [is_valid_example(row) for row in expected]
+    assert batch({"body": [None, ""]}).to_pydict() == {"input_ids": [[0], [0]], "attention_mask": [[0], [0]]}
+
+
+def test_only_unmodified_tokenizer_contract_uses_native_batches():
+    class CustomTokenizer(PreTrainedTokenizerFast):
+        def __call__(self, text, **kwargs):
+            return super().__call__("a " + text, **kwargs)
+
+    backend = Tokenizer(models.WordLevel({"<unk>": 0, "<eos>": 1, "a": 2}, unk_token="<unk>"))
+    custom = CustomTokenizer(tokenizer_object=backend, unk_token="<unk>")
+    assert not supports_text_batches(custom)
+    tokenizer = PreTrainedTokenizerFast(tokenizer_object=backend, unk_token="<unk>")
+    assert supports_text_batches(tokenizer)
+    tokenizer.backend_tokenizer.enable_padding(length=8)
+    assert not supports_text_batches(tokenizer)
+    tokenizer.backend_tokenizer.no_padding()
+    tokenizer.backend_tokenizer.enable_truncation(3)
+    assert not supports_text_batches(tokenizer)
+    tokenizer.backend_tokenizer.no_truncation()
+    tokenizer.split_special_tokens = True
+    assert not supports_text_batches(tokenizer)
+
+
+def test_zero_ids_and_rejections_are_distinct():
+    backend = Tokenizer(models.WordLevel({"<unk>": 0, "a": 1}, unk_token="<unk>"))
+    backend.pre_tokenizer = pre_tokenizers.Whitespace()
+    tokenizer = PreTrainedTokenizerFast(tokenizer_object=backend, unk_token="<unk>")
+    make = build_text_batch_processor(tokenizer, 4, "text", True, False)
+    assert make({"text": []}).num_rows == 0
+    rows = make({"text": ["unseen", None, "  ", "a", "", "missing"]})
+    assert rows["input_ids"].to_pylist() == [[0], [0], [], [1], [0], [0]]
+    assert rows["attention_mask"].to_pylist() == [[1], [0], [], [1], [0], [1]]
+    assert _raw_text_validity(rows) == [True, False, False, True, False, True]
 
 
 def test_sliced_chunk_validity_matches_raw_text_oracle():
@@ -78,3 +116,30 @@ def test_bake_matches_scalar_map_and_collator(workers, tmp_path, monkeypatch):
         assert stock_batch[field].equal(candidate_batch[field])
     with pytest.raises(ValueError, match="Every example"):
         tokenize_dataset(source.select(range(32)), tokenizer, config)
+
+
+def test_literal_corpus_contract_and_corrupt_digest(tmp_path, monkeypatch):
+    """Check IDs and EOS directly and prove that equal shape and token count do not imply integrity."""
+    monkeypatch.setenv("HF_DATASETS_CACHE", str(tmp_path))
+    backend = Tokenizer(models.WordLevel({"<unk>": 0, "<eos>": 1, "a": 2, "b": 3}, unk_token="<unk>"))
+    backend.pre_tokenizer = pre_tokenizers.Whitespace()
+    tokenizer = PreTrainedTokenizerFast(tokenizer_object=backend, eos_token="<eos>")
+    source = Dataset.from_dict({"text": ["a b a", "", None, "   ", "b", "é a"]})
+    config = PreprocessingConfig(
+        model_name_or_path="test", mode="text", max_length=3, pack_sequences=False, num_proc=1
+    )
+    actual = tokenize_dataset(source, tokenizer, config)
+    ids = [[2, 3, 1], [1], [3, 1], [0, 2, 1]]
+    expected = Dataset.from_dict({"input_ids": ids, "attention_mask": [[1] * len(row) for row in ids]})
+    assert actual.to_dict() == expected.to_dict()
+    columns = ["input_ids", "attention_mask"]
+    expected_digest = digest_rows(expected, columns)
+    assert digest_rows(actual, columns) == expected_digest
+    corrupt = expected.map(lambda row, i: {"input_ids": [3, 2, 1] if i == 0 else row["input_ids"]}, with_indices=True)
+    wrong = digest_rows(corrupt, columns)
+    assert wrong["tokens"] == expected_digest["tokens"]
+    assert wrong["batch_digests"] != expected_digest["batch_digests"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
