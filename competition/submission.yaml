@@ -2,35 +2,43 @@ schema: 1
 track: ft-gpt-oss
 partner_tracks: []
 title: CounterProof
-description: Verify whether an executed invoice transition refutes a natural-language
-  bound on price decreases.
-base_commit: f46dfdbb0bd1217101ed308fd449485d0602d01e
+description: CounterProof tests whether a price drop violates a written invoice bound. GPT-OSS selects
+  the comparison operator and a verifier applies it to measured amounts. Opposite actions on the
+  same condition expose a separate failure in rule interpretation.
+base_commit: "f46dfdbb0bd1217101ed308fd449485d0602d01e"
 run:
-  command: python projects/posttraining/experiment.py gpt --out "$(mktemp -d)" --steps
-    256 --adapter sdivyanshu90/counterproof-gpt-oss-adapter --adapter-revision 267819b74d229a4dbc3aa15a0330eb2aee4d454a
-  config: projects/posttraining/evidence/gpt/recipe.yaml
+  command: python -c 'from huggingface_hub import snapshot_download as d; import subprocess,sys,tempfile;
+    p=d("sdivyanshu90/counterproof-gpt-oss-cases",repo_type="dataset",revision="6fd030bf9b05df93515e0c14100b4e50719da1d9",allow_patterns=["runner/**"],local_dir=tempfile.mkdtemp(),token=False)+"/runner";
+    subprocess.run([sys.executable,p+"/projects/posttraining/experiment.py",*sys.argv[1:]],check=True)'
+    gpt --suite v2 --split test --steps 720 --train-worlds 144 --worlds 36 --out "$(mktemp -d)"
+    --adapter sdivyanshu90/counterproof-gpt-oss-adapter --adapter-revision dd6f924c8e9bd3e57dc483d9ab454acd7cfc3afc
+  config: projects/posttraining/evidence/gpt/v2/recipe.yaml
   gpus: 1
   hardware: H200
-  minutes: 8
+  minutes: 2
 result:
-  metric: Exact held-out answer accuracy
+  metric: Exact invoice violation decision
   unit: percent
-  baseline: 51.0417
-  value: 96.875
+  baseline: 50.69444444444444
+  value: 93.98148148148148
   repeats: 3
-  seed: 10711
-  conditions: Three disjoint generated cohorts; 16 paired groups per cohort. Same
-    frozen label scoring for base and adapter, and a separate adapter reload.
+  seed: 73
+  conditions: Three held-out cohorts use seeds 40111, 50311 and 60521. Each crosses two invoice
+    traces with two complementary rules in 36 groups. One H200 scored the same cases with the adapter
+    disabled and enabled. Four label logits at the same position select the permitted range. The
+    verifier uses the measured decrease and boundary. Decisions rose from 219/432 to 406/432. Operators
+    rose from 110/432 to 372/432. Both arms answered all four questions correctly in 1/108 and 84/108
+    groups respectively.
   points:
-  - label: Cohort 10711
-    baseline: 56.25
-    value: 96.875
-  - label: Cohort 20717
+  - label: Cohort 40111
+    baseline: 53.47222222222222
+    value: 94.44444444444444
+  - label: Cohort 50311
     baseline: 50.0
-    value: 93.75
-  - label: Cohort 30727
-    baseline: 46.875
-    value: 100.0
+    value: 92.36111111111111
+  - label: Cohort 60521
+    baseline: 48.611111111111114
+    value: 95.13888888888889
 optimization:
   category: ''
   dataset: ''
@@ -38,23 +46,23 @@ optimization:
   dataset_reason: ''
   post: ''
 finetune:
-  checkpoint: https://huggingface.co/sdivyanshu90/counterproof-gpt-oss-adapter/tree/267819b74d229a4dbc3aa15a0330eb2aee4d454a
-  recipe: projects/posttraining/evidence/gpt/recipe.yaml
-  command: python projects/posttraining/experiment.py gpt --out "$(mktemp -d)" --steps
-    256
+  checkpoint: https://huggingface.co/sdivyanshu90/counterproof-gpt-oss-adapter/tree/dd6f924c8e9bd3e57dc483d9ab454acd7cfc3afc
+  recipe: projects/posttraining/evidence/gpt/v2/recipe.yaml
+  command: python projects/posttraining/experiment.py gpt --suite v2 --split dev --steps 720 --train-worlds
+    144 --worlds 12 --out "$(mktemp -d)"
   dataset: https://huggingface.co/datasets/sdivyanshu90/counterproof-gpt-oss-cases
-  dataset_code: projects/posttraining/tasks.py
+  dataset_code: projects/posttraining/invoices.py
   generated_with: []
-  eval_command: python projects/posttraining/experiment.py gpt --out "$(mktemp -d)"
-    --steps 256 --adapter sdivyanshu90/counterproof-gpt-oss-adapter --adapter-revision
-    267819b74d229a4dbc3aa15a0330eb2aee4d454a
-  eval_data: https://huggingface.co/datasets/sdivyanshu90/counterproof-gpt-oss-cases/blob/cbde8bbc5e49f892d104b7b4ed3d21445b25e031/test.jsonl
-  post: ''
+  eval_command: python projects/posttraining/experiment.py gpt --suite v2 --split test --steps 720
+    --train-worlds 144 --worlds 36 --out "$(mktemp -d)" --adapter sdivyanshu90/counterproof-gpt-oss-adapter
+    --adapter-revision dd6f924c8e9bd3e57dc483d9ab454acd7cfc3afc
+  eval_data: https://huggingface.co/datasets/sdivyanshu90/counterproof-gpt-oss-cases/blob/6fd030bf9b05df93515e0c14100b4e50719da1d9/test.jsonl
+  post: https://x.com/divsha22/status/2130863153622003757
 partner:
   used: ''
   url: ''
   video: ''
-final_review: false
+final_review: true
 trajectories: []
 builds_on:
 - White Circle Halo 1.3.1
@@ -62,14 +70,31 @@ builds_on:
 - Hugging Face Transformers and PEFT
 writeup: https://huggingface.co/spaces/sdivyanshu90/counterproof-gpt-oss-halo
 artifacts:
-- projects/posttraining/evidence/gpt
+- projects/posttraining/evidence/gpt/v2
 agents:
 - name: Codex
   model: GPT-6
-notes: Both predictions correct on 4/48 base and 45/48 adapter histories.
-limitations: The executable transition and its price decrease are supplied. This evaluates
-  certificate verification, not open-ended witness discovery. The grammar and range
-  of prices are synthetic.
+notes: Halo 1.3.1 trained rank-8 LoRA on 576 examples with seed 73 for 720 steps. Equality scores
+  were 72/144 and 126/144. Floor and ceiling wording accounted for 25 of the 26 decision errors.
+  A rejection challenge scored 68/144 and 67/144. We used that challenge for later development trials
+  and kept the released weights unchanged. Across 24 new templates the base and adapter scored 220/432
+  and 225/432. The adapter scored 139/144 on direct bounds, 14/144 on explicit rejections and prohibitions
+  and 72/144 on compound rules. On separate rules with explicit paired actions, both scored 297/576
+  with full sentences. Splitting the action from the condition gave 278/576 and 562/576 with all
+  four correct in 37/144 and 137/144 groups. The original equality-only pilot scored 49/96 and 93/96.
+limitations: Synthetic prices and a narrow grammar. The main comparison recombines familiar phrases
+  across 12 held-out clause templates. Both arms receive verified totals and the decrease. The model
+  selects an operator. A deterministic comparison decides the violation. Performance on unrestricted
+  wording is weak, even on confident outputs. The explicit-action follow-up recognizes only one
+  fixed sentence form.
 extra:
   model: "openai/gpt-oss-20b"
-  hardware_job: "https://huggingface.co/jobs/sdivyanshu90/6b1a1113521aa6716e05d24c"
+  hardware_job: "6b1d03b583f78225c4a088a7"
+  training_job: "6b1d0216cc12545d6564ce30"
+  dataset_revision: "6fd030bf9b05df93515e0c14100b4e50719da1d9"
+  original_pilot: "https://github.com/sdivyanshu90/halo/tree/3cee1fb4755de8197c9df77317d44458077c3eb1/projects/posttraining/evidence/gpt"
+  supplemental_dataset_revision: "0197ccae69bdd7938c69f7f1803ca6198c607fc3"
+  action_comparison: "6b1d0eadcc12545d6564f39e"
+  fresh_clauses: "6b1d0d89cc12545d6564f07f"
+  offline_audit: "python projects/posttraining/audit_invoices.py"
+  public_run_record: "https://github.com/sdivyanshu90/halo/blob/counterproof-gpt-oss/projects/posttraining/evidence/gpt/v2/run.json"
